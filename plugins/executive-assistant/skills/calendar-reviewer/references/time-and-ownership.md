@@ -2,19 +2,23 @@
 
 Read this when a time or an ownership call is not obvious.
 
-## Offsets for a range
+## Times for a range
 
-Zone `America/Toronto`, five workdays from Monday 2026-10-26:
+The connector's `list_events` takes local times with no offset and no `Z`. It
+reads them in the user's own zone, so daylight saving is handled for you.
 
-- `time_min`: `2026-10-26T00:00:00-04:00`
-- `time_max`: `2026-10-31T00:00:00-04:00` (Saturday, exclusive)
+Five workdays from Monday 2026-10-26:
+
+- `startTime`: `2026-10-26T00:00:00`
+- `endTime`: `2026-10-31T00:00:00` (Saturday, exclusive)
 
 Five workdays from Thursday 2026-10-29 cross the change on Sunday 2026-11-01:
 
-- `time_min`: `2026-10-29T00:00:00-04:00`
-- `time_max`: `2026-11-05T00:00:00-05:00`
+- `startTime`: `2026-10-29T00:00:00`
+- `endTime`: `2026-11-05T00:00:00`
 
-Events on Monday 2026-11-02 and later use `-05:00` when you convert them.
+Returned events carry their own offset. In `America/Toronto`, events on
+Monday 2026-11-02 and later come back with `-05:00`.
 
 ## Converting returned times
 

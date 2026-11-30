@@ -124,8 +124,10 @@ Commit titles follow `<plugin> <version>: <what changed>` or
 - Settings come from `plugin.json` `userConfig` (`/plugin configure`).
   `config/default.json` + `config/schema.json` hold the full option set.
   `config/examples/` holds role configs. `config/presets/` holds personalities.
-- Gmail and Calendar use the bundled Google Workspace MCP server (`.mcp.json`,
-  run with `uvx`). Slack, Atlassian, and Linear MCP servers are optional.
+- Gmail and Calendar use the claude.ai Gmail and Google Calendar connectors.
+  Connector tool names carry an account id (`mcp__<id>__list_events`), so
+  agents that use them have no fixed `tools:` list and skills name tools by
+  short name. Slack, Atlassian, and Linear connectors are optional.
 - Tasks are markdown files in `{vault}/tasks/`. `scripts/tasks.py` owns every
   read and write of them; skills and the dashboard call it and never edit task
   files directly. Its tests: `python -m unittest discover -s plugins/executive-assistant/tests`.

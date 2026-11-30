@@ -2,7 +2,7 @@
 name: gmail-organizer
 description: Apply Gmail labels and archive in batches to reach inbox zero. Takes the categorized message IDs from gmail-processor and turns them into label and archive operations. Use after gmail-processor produces a categorization, or when applying labels and organizing the inbox.
 user-invocable: false
-allowed-tools: mcp__google-workspace__search_gmail_messages, mcp__google-workspace__get_gmail_message_content, mcp__google-workspace__get_gmail_messages_content_batch, mcp__google-workspace__get_gmail_thread_content, mcp__google-workspace__get_gmail_threads_content_batch, mcp__google-workspace__list_gmail_labels, mcp__google-workspace__manage_gmail_label, mcp__google-workspace__modify_gmail_message_labels, mcp__google-workspace__batch_modify_gmail_message_labels, mcp__google-workspace__draft_gmail_message, mcp__google-workspace__list_gmail_filters, mcp__plugin_executive-assistant_google-workspace__search_gmail_messages, mcp__plugin_executive-assistant_google-workspace__get_gmail_message_content, mcp__plugin_executive-assistant_google-workspace__get_gmail_messages_content_batch, mcp__plugin_executive-assistant_google-workspace__get_gmail_thread_content, mcp__plugin_executive-assistant_google-workspace__get_gmail_threads_content_batch, mcp__plugin_executive-assistant_google-workspace__list_gmail_labels, mcp__plugin_executive-assistant_google-workspace__manage_gmail_label, mcp__plugin_executive-assistant_google-workspace__modify_gmail_message_labels, mcp__plugin_executive-assistant_google-workspace__batch_modify_gmail_message_labels, mcp__plugin_executive-assistant_google-workspace__draft_gmail_message, mcp__plugin_executive-assistant_google-workspace__list_gmail_filters, Read, Edit
+allowed-tools: Read, Edit
 ---
 
 # Gmail Organizer
@@ -13,21 +13,25 @@ happened upstream, so do not re-classify messages here.
 
 Two principles:
 
-1. **Batch everything.** Use one `batch_modify_gmail_message_labels` call per
-   label group rather than a loop of `modify_gmail_message_labels`. It is
-   faster, cheaper, and less likely to hit rate limits.
+1. **Work per thread, in as few calls as you can.** The Gmail connector has no
+   batch tool. Make one `label_thread` call per thread with all of its labels,
+   then one `unlabel_thread` call to leave the inbox. Do not loop over single
+   messages with `update_message_labels`.
 2. **Urgent stays in the inbox.** Everything else is archived after labeling,
    so the inbox holds only what needs a response today.
 
-## MCP tools
+## Gmail tools
+
+Gmail tools come from the claude.ai Gmail connector. Their full names carry a connector id (`mcp__<id>__search_threads`), so match them by the short name. If they are deferred, load them with ToolSearch first. The connector must be connected (claude.ai Settings > Connectors).
 
 | Operation | Tool |
 |---|---|
-| List labels | `list_gmail_labels` |
-| Create label | `manage_gmail_label` (`action: "create"`, `label_name: "..."`) |
-| Modify labels (one) | `modify_gmail_message_labels` |
-| Modify labels (many) | `batch_modify_gmail_message_labels` |
-| Search inbox | `search_gmail_messages` |
+| List labels | `list_labels` |
+| Create label | `create_label` (`displayName`; `/` in the name creates parents) |
+| Add labels to a thread | `label_thread` (`threadId`, `labelIds`) |
+| Archive or remove labels | `unlabel_thread` (`threadId`, `labelIds: ["INBOX"]`) |
+| Modify one message | `update_message_labels` (`messageId`, `addLabelIds`, `removeLabelIds`) |
+| Search inbox | `search_threads` (`query`, `pageSize` max 50, `pageToken`) |
 
 ## Labels
 
@@ -57,34 +61,32 @@ FYI/Reports              Development/Code Review
 
 ## Phase 1: Make sure labels exist
 
-Call `list_gmail_labels` once. For each label the input needs (the hierarchy
-above plus any project labels) that is missing, call `manage_gmail_label` with
-`action: "create"`. Note which ones you created for the report.
+Call `list_labels` once. For each label the input needs (the hierarchy
+above plus any project labels) that is missing, call `create_label` with its
+`displayName`. Note which ones you created for the report.
 
-## Phase 2: Apply labels in batches
+## Phase 2: Apply labels per thread
 
-Group the input by its exact target label set from the table, then make one
-call per group:
+Group the input by its exact target label set from the table. Then, for each
+thread in a group, make these calls (label ids come from `list_labels`):
 
 ```
-batch_modify_gmail_message_labels(
-  message_ids: important_ids,
-  add_labels: ["Action/This Week"],
-  remove_labels: ["INBOX"]
-)
+label_thread(threadId: id, labelIds: ["<Action/This Week id>"])
+unlabel_thread(threadId: id, labelIds: ["INBOX"])
 ```
 
-For urgent mail, and Jira Critical/Highest, omit `remove_labels` so the
-message stays in the inbox. Split Azure into normal and critical groups, and
-GitHub into normal and PR-review groups, before batching. If `batchSize` is
-set, split larger groups into chunks of that size.
+For urgent mail, and Jira Critical/Highest, skip the `unlabel_thread` call so
+the thread stays in the inbox. Split Azure into normal and critical groups, and
+GitHub into normal and PR-review groups, before you start. If `batchSize` is
+set, work through large groups in chunks of that size.
 
 ## Phase 3: Verify
 
-Search the inbox again with `search_gmail_messages(query: "in:inbox",
-max_results: 100)` and count what is really there. It should hold only urgent
+Search the inbox again with `search_threads(query: "in:inbox",
+pageSize: 50)`, page to the end (by `after:`/`before:` windows if no page token
+comes back), and count what is really there. It should hold only urgent
 (starred) mail plus anything `gmail-processor` left as ambiguous. Report that
-read-back count, not one worked out from the calls you made, because a batch
+read-back count, not one worked out from the calls you made, because a call
 can partly fail without an error you notice.
 
 ## Output
@@ -113,14 +115,17 @@ newly created labels only if there are any.
 
 - Keep urgent mail in the inbox. Archiving it hides the one thing the user
   must see today.
-- Check each group's IDs and labels before the batch call. A wrong label across
-  hundreds of messages is slow to undo.
-- On per-message failures, log the failed IDs, carry on with the rest, and
+- Check each group's IDs and labels before the first call. A wrong label across
+  hundreds of threads is slow to undo.
+- On per-thread failures, log the failed IDs, carry on with the rest, and
   report them at the end. Do not roll back the successful ones.
 - If label creation fails, it is usually a name conflict or a race. Check
   whether the label now exists, check the nested format, and continue.
-- If archiving fails because a message was already archived or moved, skip it.
-- If the MCP connection fails, say so and suggest `/mcp` to check the server.
+- If archiving fails because a thread was already archived or moved, skip it.
+- If the Gmail connector fails or is not connected, say so and point to
+  claude.ai Settings > Connectors.
+- Never send, reply or forward, never call `delete_*` or `mark_*_spam`, and
+  never delete mail.
 
 Undo, if the user asks: remove a label by searching `label:{name}`; unarchive
 from All Mail with "Move to Inbox"; delete a label in Gmail Settings, Labels
@@ -128,11 +133,11 @@ from All Mail with "Move to Inbox"; delete a label in Gmail Settings, Labels
 
 ## Contract
 
-Input from `gmail-processor`:
+Input from `gmail-processor` (thread ids):
 
 ```json
 {
-  "urgent": [{"messageId": "...", "from": "...", "subject": "..."}],
+  "urgent": [{"threadId": "...", "from": "...", "subject": "..."}],
   "important": [...],
   "fyi": [...],
   "newsletters": [...],
@@ -161,8 +166,9 @@ and ambiguous mail.
 
 ## Developer checks
 
-- Every multi-message change uses `batch_modify_gmail_message_labels`.
+- Every multi-thread change works per thread with `label_thread` and
+  `unlabel_thread`; no loop over single messages.
 - Urgent mail is starred and stays in the inbox; all other categories are
   archived.
 - The reported inbox count comes from the Phase 3 search.
-- A per-message failure does not stop the rest of the batch.
+- A per-thread failure does not stop the rest of the group.
