@@ -16,8 +16,9 @@ One rule per line, five parts split by `|`:
 - action | mode | name | gmail query | label (only for label and archive)
 ```
 
-- **action**: `keep` (always show it to you, never move it), `support`
-  (support owns it: archive it, never make it a task), `label` (add the label,
+- **action**: `keep` (always show it to you: never trashed or plainly
+  archived, though the morning brief may file it under `EA/Follow-up` or
+  `EA/Waiting` once it is not needed today), `support` (support owns it: archive it, never make it a task), `label` (add the label,
   then archive, never delete), `archive`, or `trash`.
 - **mode**: `auto` acts without asking and reports a count. `confirm` waits
   for your one yes per run.

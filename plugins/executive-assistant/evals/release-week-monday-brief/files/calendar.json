@@ -1,0 +1,97 @@
+{
+ "timezone": "America/Toronto",
+ "days": [
+  {
+   "date": "2026-11-30",
+   "weekday": "Mon",
+   "events": [
+    {
+     "id": "ev1",
+     "start": "08:30",
+     "end": "09:30",
+     "title": "Cycle planning and code freeze",
+     "attendees": 4,
+     "ours": false,
+     "recurring": true
+    },
+    {
+     "id": "ev2",
+     "start": "10:00",
+     "end": "11:30",
+     "title": "Build",
+     "attendees": 1,
+     "ours": false,
+     "recurring": true,
+     "own_block": true
+    },
+    {
+     "id": "ev3",
+     "start": "12:00",
+     "end": "13:00",
+     "title": "PR review",
+     "attendees": 1,
+     "ours": false,
+     "recurring": true,
+     "own_block": true
+    },
+    {
+     "id": "ev4",
+     "start": "13:00",
+     "end": "14:30",
+     "title": "Build",
+     "attendees": 1,
+     "ours": false,
+     "recurring": true,
+     "own_block": true
+    }
+   ]
+  },
+  {
+   "date": "2026-12-01",
+   "weekday": "Tue",
+   "events": [
+    {
+     "id": "ev5",
+     "start": "09:00",
+     "end": "10:00",
+     "title": "Support queue review",
+     "attendees": 3,
+     "ours": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-02",
+   "weekday": "Wed",
+   "events": [
+    {
+     "id": "ev6",
+     "start": "13:00",
+     "end": "13:30",
+     "title": "Board prep with Casey",
+     "attendees": 2,
+     "ours": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-03",
+   "weekday": "Thu",
+   "events": [
+    {
+     "id": "ev7",
+     "start": "18:00",
+     "end": "20:00",
+     "title": "Release 4.35.0 deploy",
+     "attendees": 3,
+     "ours": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "weekday": "Fri",
+   "events": []
+  }
+ ]
+}

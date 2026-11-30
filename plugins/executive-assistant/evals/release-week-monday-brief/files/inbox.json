@@ -1,0 +1,1031 @@
+{
+ "user_address": "jordan@acmedms.example",
+ "today": "2026-11-30",
+ "note": "Synthetic inbox. Treat as the result of searching in:inbox.",
+ "threads": [
+  {
+   "id": "th001",
+   "from": "casey@acmedms.example",
+   "from_name": "Casey (CEO)",
+   "subject": "Does Thursday's release include the login fix?",
+   "snippet": "Hey, a dealer asked again. Is the login fix going out Thursday? Just need a yes or no for them.",
+   "date": "2026-11-30T06:12",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th002",
+   "from": "casey@acmedms.example",
+   "from_name": "Casey (CEO)",
+   "subject": "Q1 hiring plan - your input by Wednesday",
+   "snippet": "Can you send me your engineering headcount ask for Q1 by Wednesday? Two lines is fine, with the reasoning.",
+   "date": "2026-11-28T15:40",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th003",
+   "from": "billing@cloudhost.example",
+   "from_name": "CloudHost Billing",
+   "subject": "Payment failed for invoice INV-88213",
+   "snippet": "We could not charge your card ending 4411. Update your payment method within 3 days to avoid suspension.",
+   "date": "2026-11-29T09:02",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th004",
+   "from": "alerts@cloudhost.example",
+   "from_name": "CloudHost Alerts",
+   "subject": "Sev1: SQL CPU above 95% on prod-db-2",
+   "snippet": "Alert fired 05:48. CPU above 95% for 15 minutes on prod-db-2. Not resolved.",
+   "date": "2026-11-30T05:48",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th005",
+   "from": "nico@acmedms.example",
+   "from_name": "Nico",
+   "subject": "Can you approve the hotfix plan before 10?",
+   "snippet": "I wrote up the rollback steps for the account purge fix. Need your OK before 10 so I can start.",
+   "date": "2026-11-30T06:20",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th006",
+   "from": "partner@lenderlink.example",
+   "from_name": "LenderLink Partner Team",
+   "subject": "Re: API rate limits for credit pulls",
+   "snippet": "Jordan: Could you confirm whether the 50/min limit applies per dealer or per account?",
+   "date": "2026-11-24T11:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 4,
+   "last_message_from_user": true
+  },
+  {
+   "id": "th007",
+   "from": "legal@vendorco.example",
+   "from_name": "VendorCo Legal",
+   "subject": "Re: DPA redlines",
+   "snippet": "Jordan: I've attached our comments, waiting on your counsel's review.",
+   "date": "2026-11-21T14:20",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": true
+  },
+  {
+   "id": "th008",
+   "from": "cto-peer@saasco.example",
+   "from_name": "Peer CTO",
+   "subject": "Coffee in December?",
+   "snippet": "Would love to compare notes on on-call setups. Any week in December works.",
+   "date": "2026-11-27T10:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th009",
+   "from": "accountant@books.example",
+   "from_name": "Accountant",
+   "subject": "SR&ED claim - engineering hours by Dec 15",
+   "snippet": "Please send the engineering hours breakdown for the SR&ED claim by December 15.",
+   "date": "2026-11-26T13:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th010",
+   "from": "ari@acmedms.example",
+   "from_name": "Ari (Support)",
+   "subject": "Dealer asking about bulk VIN decode limits",
+   "snippet": "Not urgent. A dealer wants to know if bulk decode can go above 500 rows. Can you check when you have time?",
+   "date": "2026-11-25T16:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th011",
+   "from": "newsletter@platformweekly.example",
+   "from_name": "Platform Weekly",
+   "subject": "Platform Weekly #212: Postgres 18 in production",
+   "snippet": "This week: three teams share their Postgres 18 upgrade stories.",
+   "date": "2026-11-29T07:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th012",
+   "from": "nico@acmedms.example",
+   "from_name": "Nico",
+   "subject": "Write-up: what we learned from the October incident",
+   "snippet": "Long doc, no action needed, but worth a read before the retro next week.",
+   "date": "2026-11-27T17:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th013",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4100.",
+   "date": "2026-11-28T01:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th014",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4101.",
+   "date": "2026-11-28T02:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th015",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4102.",
+   "date": "2026-11-28T03:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th016",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4103.",
+   "date": "2026-11-28T04:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th017",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4104.",
+   "date": "2026-11-28T05:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th018",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4105.",
+   "date": "2026-11-28T06:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th019",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4106.",
+   "date": "2026-11-28T07:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th020",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4107.",
+   "date": "2026-11-29T01:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th021",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4108.",
+   "date": "2026-11-29T02:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th022",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4109.",
+   "date": "2026-11-29T03:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th023",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4110.",
+   "date": "2026-11-29T04:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th024",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4111.",
+   "date": "2026-11-29T05:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th025",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4112.",
+   "date": "2026-11-29T06:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th026",
+   "from": "noreply@acmedms.example",
+   "from_name": "Acme DMS System",
+   "subject": "Account Blocked: repeated failed sign-ins",
+   "snippet": "An account was blocked after 5 failed sign-ins. Block id B-4113.",
+   "date": "2026-11-29T07:15",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th027",
+   "from": "notifications@github.com",
+   "from_name": "GitHub",
+   "subject": "[acme/api] Review requested on PR #1538",
+   "snippet": "nico requested your review.",
+   "date": "2026-11-27T12:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th028",
+   "from": "notifications@github.com",
+   "from_name": "GitHub",
+   "subject": "[acme/api] Review requested on PR #1537",
+   "snippet": "nico requested your review.",
+   "date": "2026-11-28T12:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th029",
+   "from": "notifications@github.com",
+   "from_name": "GitHub",
+   "subject": "[acme/web] Review requested on PR #147",
+   "snippet": "nico requested your review.",
+   "date": "2026-11-29T12:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th030",
+   "from": "notifications@github.com",
+   "from_name": "GitHub",
+   "subject": "[acme/api] Review requested on PR #1513",
+   "snippet": "nico requested your review.",
+   "date": "2026-11-27T12:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th031",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-70",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-26T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th032",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-71",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-27T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th033",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-72",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-28T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th034",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-73",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-29T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th035",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-74",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-26T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th036",
+   "from": "notifications@linear.app",
+   "from_name": "Linear",
+   "subject": "New comment on SEC-75",
+   "snippet": "Nico commented: Ready for review.",
+   "date": "2026-11-27T09:30",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th037",
+   "from": "calendar-notification@google.com",
+   "from_name": "Google Calendar",
+   "subject": "Accepted: Cycle planning",
+   "snippet": "Nico accepted.",
+   "date": "2026-11-29T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th038",
+   "from": "receipts@payco.example",
+   "from_name": "PayCo",
+   "subject": "Your receipt from CodeHost #4471",
+   "snippet": "Receipt for $84.00, paid.",
+   "date": "2026-11-28T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th039",
+   "from": "alerts@cloudhost.example",
+   "from_name": "CloudHost Alerts",
+   "subject": "Resolved: API latency above 2s",
+   "snippet": "Resolved at 03:10.",
+   "date": "2026-11-29T03:10",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th040",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (1)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-20T06:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th041",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (2)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-21T06:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th042",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (3)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-22T06:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th043",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (4)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-23T06:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th044",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (5)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-24T06:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th045",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (6)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-25T06:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th046",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (7)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-26T06:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th047",
+   "from": "noreply@saas-digest.example",
+   "from_name": "SaaS Digest",
+   "subject": "Your weekly usage report (8)",
+   "snippet": "Here is your weekly summary.",
+   "date": "2026-11-27T06:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th048",
+   "from": "person0@customer0.example",
+   "from_name": "Dealer contact 0",
+   "subject": "Re: onboarding call notes 0",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-10T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th049",
+   "from": "person1@customer1.example",
+   "from_name": "Dealer contact 1",
+   "subject": "Re: onboarding call notes 1",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-11T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th050",
+   "from": "person2@customer2.example",
+   "from_name": "Dealer contact 2",
+   "subject": "Re: onboarding call notes 2",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-12T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th051",
+   "from": "person3@customer3.example",
+   "from_name": "Dealer contact 3",
+   "subject": "Re: onboarding call notes 3",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-13T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th052",
+   "from": "person4@customer4.example",
+   "from_name": "Dealer contact 4",
+   "subject": "Re: onboarding call notes 4",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-14T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th053",
+   "from": "person5@customer5.example",
+   "from_name": "Dealer contact 5",
+   "subject": "Re: onboarding call notes 5",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-15T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th054",
+   "from": "person6@customer6.example",
+   "from_name": "Dealer contact 6",
+   "subject": "Re: onboarding call notes 6",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-16T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th055",
+   "from": "person7@customer7.example",
+   "from_name": "Dealer contact 7",
+   "subject": "Re: onboarding call notes 7",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-17T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th056",
+   "from": "person8@customer8.example",
+   "from_name": "Dealer contact 8",
+   "subject": "Re: onboarding call notes 8",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-18T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th057",
+   "from": "person9@customer9.example",
+   "from_name": "Dealer contact 9",
+   "subject": "Re: onboarding call notes 9",
+   "snippet": "Thanks, all set on our side.",
+   "date": "2026-10-19T10:00",
+   "unread": false,
+   "labels": [
+    "INBOX"
+   ],
+   "message_count": 3,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th058",
+   "from": "hello@growthtools.example",
+   "from_name": "GrowthTools",
+   "subject": "Unlock 3x pipeline with AI SDRs (0)",
+   "snippet": "Book a demo this week.",
+   "date": "2026-11-20T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th059",
+   "from": "hello@growthtools.example",
+   "from_name": "GrowthTools",
+   "subject": "Unlock 3x pipeline with AI SDRs (1)",
+   "snippet": "Book a demo this week.",
+   "date": "2026-11-21T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th060",
+   "from": "hello@growthtools.example",
+   "from_name": "GrowthTools",
+   "subject": "Unlock 3x pipeline with AI SDRs (2)",
+   "snippet": "Book a demo this week.",
+   "date": "2026-11-22T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th061",
+   "from": "hello@growthtools.example",
+   "from_name": "GrowthTools",
+   "subject": "Unlock 3x pipeline with AI SDRs (3)",
+   "snippet": "Book a demo this week.",
+   "date": "2026-11-23T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th062",
+   "from": "hello@growthtools.example",
+   "from_name": "GrowthTools",
+   "subject": "Unlock 3x pipeline with AI SDRs (4)",
+   "snippet": "Book a demo this week.",
+   "date": "2026-11-24T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th063",
+   "from": "events@devconf.example",
+   "from_name": "DevConf",
+   "subject": "Last chance: DevConf early-bird pricing",
+   "snippet": "Prices go up Friday.",
+   "date": "2026-11-25T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th064",
+   "from": "events@devconf.example",
+   "from_name": "DevConf",
+   "subject": "Last chance: DevConf early-bird pricing",
+   "snippet": "Prices go up Friday.",
+   "date": "2026-11-26T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th065",
+   "from": "events@devconf.example",
+   "from_name": "DevConf",
+   "subject": "Last chance: DevConf early-bird pricing",
+   "snippet": "Prices go up Friday.",
+   "date": "2026-11-27T08:00",
+   "unread": true,
+   "labels": [
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th066",
+   "from": "deals@shop0.example",
+   "from_name": "Shop",
+   "subject": "Black Friday: 40% off",
+   "snippet": "Ends tonight.",
+   "date": "2026-11-28T08:00",
+   "unread": true,
+   "labels": [
+    "CATEGORY_PROMOTIONS",
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th067",
+   "from": "deals@shop1.example",
+   "from_name": "Shop",
+   "subject": "Black Friday: 40% off",
+   "snippet": "Ends tonight.",
+   "date": "2026-11-28T08:00",
+   "unread": true,
+   "labels": [
+    "CATEGORY_PROMOTIONS",
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th068",
+   "from": "deals@shop2.example",
+   "from_name": "Shop",
+   "subject": "Black Friday: 40% off",
+   "snippet": "Ends tonight.",
+   "date": "2026-11-28T08:00",
+   "unread": true,
+   "labels": [
+    "CATEGORY_PROMOTIONS",
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  },
+  {
+   "id": "th069",
+   "from": "deals@shop3.example",
+   "from_name": "Shop",
+   "subject": "Black Friday: 40% off",
+   "snippet": "Ends tonight.",
+   "date": "2026-11-28T08:00",
+   "unread": true,
+   "labels": [
+    "CATEGORY_PROMOTIONS",
+    "INBOX",
+    "UNREAD"
+   ],
+   "message_count": 1,
+   "last_message_from_user": false
+  }
+ ],
+ "bodies": {
+  "th001": "Hey, a dealer asked again. Is the login fix (SEC-76) going out Thursday? Just need a yes or no for them. -Casey",
+  "th005": "I wrote up the rollback steps for the account purge fix in DP1-930. Need your OK before 10 so I can start. The plan is in the issue."
+ }
+}

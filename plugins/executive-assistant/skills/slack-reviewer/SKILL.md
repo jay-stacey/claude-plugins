@@ -155,9 +155,10 @@ Wait for their answer before carrying on.
 ## Implementation notes
 
 - Rate limits apply (Slack tier 2-3 methods). The MCP server handles OAuth.
-- Message deep link: `https://dealerpull.slack.com/archives/{channel_id}/p{ts_no_period}`.
+- Links: use the permalink the Slack tool returns. If it returns none, build
+  `https://<workspace>.slack.com/archives/{channel_id}/p{ts_no_period}` with the
+  workspace from the profile's Sources or from any permalink seen this run.
   Remove the period from the timestamp (`1234567890.123456` becomes
-  `p1234567890123456`).
-- Thread reply link: `https://dealerpull.slack.com/archives/{channel_id}/p{parent_ts}?thread_ts={reply_ts}`.
+  `p1234567890123456`). For a thread reply add `?thread_ts={parent_ts}`.
 - IDs: `C...` public channel, `G...` private channel, `U...` user.
 - Include the parent message as context for any thread reply.

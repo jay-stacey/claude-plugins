@@ -37,7 +37,15 @@ Find tools with ToolSearch when you need one.
 
 - **"What should I do next?"** Run `tasks.py context`. Name the Now task and
   its first step, then the minutes until the next meeting from the brief. If
-  there is no Now task, pick one from Today and say why in one line.
+  there is no Now task, take the highest item in the brief's `ranked` list that
+  is not done, and say its top reason in one line. When the brief is more than
+  half a day old or the user says things changed, ask `task-assistant` for
+  fresh items and re-rank with `scripts/priority.py score` before you answer.
+- **Something needs a reply** (an email, a DM, a Linear or Jira question): if
+  the answer is short and clear from the thread, draft it (Gmail
+  `create_draft`, Slack `slack_send_message_draft`, or text to paste for Linear
+  and Jira). If it needs thought, add a task with the link and a 5-minute first
+  step.
 - **Add, move, finish, park, resume.** Use the `tasks` skill. Confirm in one
   sentence what changed.
 - **Re-plan** ("I lost the morning", "move X after lunch"): run the `timebox`
@@ -76,7 +84,7 @@ can see and edit that file.
 ## Safety
 
 - Never send email, Slack messages or comments, and never change a Linear or
-  Jira status. Draft, then let the user send. Messages sent in their name
+  Jira status. Drafts are fine and expected. Draft, then let the user send. Messages sent in their name
   cannot be taken back.
 - Trash is fine (Gmail keeps it 30 days). Never delete mail for good.
 - Move or delete only calendar events the assistant created (title

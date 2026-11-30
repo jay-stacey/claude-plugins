@@ -1,7 +1,7 @@
 ---
 name: inbox-zero
-description: Clear the Gmail inbox to zero - sweep unread mail, apply the user's email rules, categorize by priority, label, archive, and trash what the rules allow. Use when the user asks for inbox zero, email cleanup, or a focused inbox pass.
-argument-hint: "[--dry-run] [--quick] [--all] [--labels-only]"
+description: Clear the Gmail inbox down to what needs the user today - sweep every inbox thread, apply the user's email rules, file the rest under EA/Follow-up, EA/Waiting or EA/Read-later, archive FYI mail, draft quick replies, and trash what the rules allow. Use when the user asks for inbox zero, email cleanup, or a focused inbox pass.
+argument-hint: "[--dry-run] [--quick] [--unread-only] [--labels-only] [--no-drafts]"
 allowed-tools: Agent, AskUserQuestion, Bash, Read
 ---
 
@@ -42,7 +42,8 @@ ignore it and say so in one line.
 |---|---|
 | `--dry-run` | Report the plan, change nothing |
 | `--quick` | Skip newsletters and old-mail cleanup |
-| `--all` | Include read mail sitting in the inbox, not just unread |
+| `--unread-only` | Sweep only unread mail (the default sweeps the whole inbox) |
+| `--no-drafts` | Do not draft replies |
 | `--labels-only` | Apply labels but do not archive or trash |
 | `--skip-newsletters` | Leave newsletters untouched |
 | `--auto-approve` | Skip the batch confirmation prompt |
@@ -55,9 +56,13 @@ that file and does the matching. Do not re-implement rule matching here; pass
 the results through.
 
 - **Rules marked `auto`** act without asking. Report what they did as a count.
-- **Everything else** (rules marked `confirm`, and mail no rule covers) goes
-  into one batch plan, and the user gives one yes for the whole batch.
-  `--auto-approve` skips that prompt.
+- **Filing is automatic.** Every thread not needed today goes to
+  `EA/Follow-up`, `EA/Waiting`, `EA/Read-later` or is archived as FYI, with no
+  question. The user approved this: labels and archive are one click to undo.
+- **Trash waits for a yes** when a `confirm` rule or unmatched noise is the
+  reason. One yes covers the whole batch. `--auto-approve` skips that prompt
+  for `confirm` rules only, never for unmatched noise.
+- **Drafts are fine.** Quick replies become Gmail drafts the user sends.
 - **`--dry-run` overrides everything**, including `auto` rules and
   `--auto-approve`. It reports what would happen and changes nothing.
 - **Trash is allowed** where a rule or the approved plan says so, because

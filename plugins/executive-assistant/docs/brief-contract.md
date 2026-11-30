@@ -14,19 +14,27 @@ is an empty list, never left out.
 
 ```json
 {
-  "unread_before": 200,
-  "processed": 200,
-  "unread_after": 3,
-  "inbox_after": 3,
+  "inbox_before": 238,
+  "unread_before": 123,
+  "processed": 238,
+  "inbox_after": 9,
+  "unread_after": 6,
   "auto": {
-    "trash": 142, "archive": 39, "label": 3, "support": 2,
-    "by_rule": [{"rule": "Tech newsletters", "action": "trash", "count": 61}]
+    "trash": 31, "archive": 15, "label": 3, "support": 2,
+    "by_rule": [{"rule": "Tech newsletters", "action": "trash", "count": 12}]
   },
+  "buckets": {"now": 7, "follow_up": 21, "waiting": 4, "read_later": 6, "fyi": 112, "noise": 11},
   "needs_you": [
     {"from": "Sender name", "subject": "...", "summary": "one sentence",
      "ask": "reply | review | pay | decide | read", "due": "2026-10-14",
+     "from_role": "ceo | team | customer | vendor | bot",
+     "waiting_since": "2026-10-12", "estimate_min": 10,
      "url": "https://mail.google.com/mail/u/0/#all/<threadId>", "thread_id": "..."}
   ],
+  "drafts": [{"thread_id": "...", "to": "Sender name", "summary": "says yes to Thursday", "view_url": "..."}],
+  "floods": [{"sender": "support system", "subject": "Account Blocked", "count": 39, "bucket": "fyi"}],
+  "queue": {"follow_up": 24, "waiting": 6,
+            "stale": [{"label": "EA/Waiting", "subject": "...", "since": "2026-11-20", "url": "..."}]},
   "pending_confirm": [
     {"group_id": "c1", "rule": "Cold sales", "action": "trash", "count": 4,
      "samples": ["subject one", "subject two"], "thread_ids": ["..."]}
@@ -45,10 +53,56 @@ is an empty list, never left out.
 }
 ```
 
-- `needs_you` leaves out threads where the user already sent the last message.
+- `needs_you` holds the `now` bucket only, and leaves out threads where the
+  user sent the last message.
+- Every inbox thread at the start lands in one bucket or one rule. `processed`
+  equals `inbox_before` unless a search failed.
 - `pending_confirm` groups wait for one yes. `thread_ids` lets the parent act
   on the yes without searching again.
-- `unread_after` and `inbox_after` are read back from Gmail after acting.
+- `inbox_after` and `unread_after` are read back from Gmail after acting.
+
+## ElsewhereReport (task-assistant)
+
+```json
+{
+  "items": [
+    {"id": "gh:Dealerpull/dealerpull-api#1538", "source": "github | linear | slack | jira",
+     "title": "Review SEC-76 PR 1538", "url": "...", "kind": "security",
+     "group": "SEC-76", "from_role": "team", "waiting_since": "2026-11-27",
+     "due": null, "priority": 2, "in_release": true, "blocks_others": false,
+     "estimate_min": 20, "reply_hint": ""}
+  ],
+  "release": {"name": "4.35.0", "date": "2026-12-03", "not_ready": 4, "waiting_on_user": 6, "url": "..."},
+  "counts": {"github_reviews": 20, "linear_inbox": 63, "slack": 2, "jira": 3},
+  "while_away": [],
+  "errors": []
+}
+```
+
+Every item that needs the user is returned. The parent scores and cuts.
+
+## ScoreInput (parent, for `scripts/priority.py score`)
+
+```json
+{"items": [
+  {"id": "t-0005 | gh:... | linear:KEY | gmail:<threadId>",
+   "source": "task | github | linear | slack | jira | email | calendar",
+   "title": "...", "url": "...",
+   "kind": "incident | security | release_blocker | review | question | customer | decision | due_work | project | admin | read | fyi",
+   "group": "join key, e.g. the Linear issue key",
+   "from_role": "ceo | team | customer | vendor | bot | self",
+   "priority": "1-4 or urgent | high | med | low",
+   "due": "YYYY-MM-DD", "waiting_since": "YYYY-MM-DD",
+   "in_release": true, "blocks_others": false, "estimate_min": 20}
+]}
+```
+
+The output lists every item, highest score first, with `score`, `tier`
+(`now`, `today`, `week`, `later`, `fyi`), `reasons`, and for joined items
+`urls`, `sources` and `members`. With `release_first` (the default) the base
+order is: incident (always first), security fixes and release blockers, reviews, questions,
+customers, decisions, due work, own projects. `people_first` puts reviews and
+questions above security and release work.
 
 ## CalendarReport (calendar-assistant, review)
 
@@ -109,6 +163,7 @@ Output:
      "event_id": "...", "reason": "only for failed"}
   ],
   "unplaced": [{"id": "t-0108", "why": "needs 90m, largest free block is 45m"}],
+  "assigned": [{"event_id": "...", "title": "PR review", "start": "12:00", "task_ids": ["t-0110"]}],
   "verified": true
 }
 ```
@@ -132,6 +187,8 @@ dashboard reads it.
   "email": { "EmailReport": "as above" },
   "calendar": { "CalendarReport": "as above" },
   "elsewhere": [{"source": "linear | slack | jira | github", "title": "...", "url": "...", "why": "..."}],
+  "ranked": [{"title": "...", "url": "...", "score": 112, "tier": "now", "reasons": ["security +85"]}],
+  "release": {"name": "4.35.0", "date": "2026-12-03", "not_ready": 4},
   "followups": [{"text": "...", "why": "...", "url": "..."}],
   "plan": {"now": "t-0101", "today": ["t-0102"], "blocks": []},
   "pending": [{"kind": "email_confirm | blocks | rule | filter | placeholder", "summary": "...", "ref": "c1"}],
