@@ -132,7 +132,7 @@ newline-delimited JSON (`application/x-ndjson`), one event per line:
 
 ```json
 {"type": "start", "session_id": "..."}
-{"type": "tool", "name": "mcp__...__get_events", "label": "Reading your calendar"}
+{"type": "tool", "name": "mcp__...__list_events", "label": "Reading your calendar"}
 {"type": "text", "delta": "Your Now task is "}
 {"type": "done", "session_id": "...", "is_error": false}
 {"type": "error", "text": "plain sentence"}

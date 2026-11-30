@@ -35,8 +35,6 @@ questions and writes your profile.
 |---|---|---|
 | `notes_vault_path` | Your notes folder. Tasks, rules and the dashboard all live here. Empty turns notes off, and most of the plugin needs it. | none |
 | `timezone` | Time zone for the calendar and daily notes. | `America/Toronto` |
-| `google_oauth_client_id` | Google OAuth client ID for Gmail and Calendar. Stored in secure storage. | none |
-| `google_oauth_client_secret` | Google OAuth client secret. Stored in secure storage. | none |
 | `notes_daily_folder` | Daily notes folder, inside the vault. | `daily` |
 | `notes_date_format` | Daily note file name format. | `YYYY-MM-DD` |
 | `working_hours_start` | Start of your workday, `HH:MM`. | `06:30` |
@@ -47,22 +45,16 @@ questions and writes your profile.
 | `response_style` | `conversational` (plain, short) or `structured` (headings and tables allowed). | `conversational` |
 | `session_context` | Show your Now task and next meeting at the start of every new Claude session. | `false` |
 
-### Google sign-in (Gmail and Calendar)
+### Gmail and Calendar
 
-Do this once, about ten minutes.
+Connect the Gmail and Google Calendar connectors in claude.ai (Settings >
+Connectors). Nothing else to install: no Google Cloud project, no OAuth keys,
+no local server. The assistant finds the connector tools by their short names
+(`search_threads`, `list_events`), because connector tool names carry an id
+that differs per account.
 
-1. In the Google Cloud Console, create a project and turn on the Gmail API and
-   the Google Calendar API.
-2. Set up the OAuth consent screen (External, add yourself as a test user).
-3. Create an OAuth client ID of type "Desktop app".
-4. Paste the client ID and secret into `/plugin configure`, then restart Claude
-   Code. The first Gmail or Calendar call opens a browser tab. Sign in and
-   approve. The login is saved.
-
-The plugin runs the [Google Workspace MCP](https://github.com/taylorwilsdon/google_workspace_mcp)
-server (`uvx workspace-mcp --single-user`), so install `uv`. Note the package name is
-`workspace-mcp`; a different project uses the name `google-workspace-mcp`. Slack, Jira and Linear use their own MCP
-servers; add them to `enabled_integrations` once connected.
+Slack, Jira and Linear use their own connectors; add them to
+`enabled_integrations` once connected.
 
 ## Your day, in order
 
@@ -267,8 +259,10 @@ The assistant moves it back and stops that rule from becoming a Gmail filter.
 
 **Gmail filter offers.** When a rule has fired cleanly for two weeks, the
 brief offers to make it a real Gmail filter, so that mail never reaches your
-inbox at all. A filter is a lasting change to your Gmail account, so it only
-happens after your yes. If you say no, it does not ask again.
+inbox at all. The Gmail connector cannot make filters, so on your yes it gives
+you the exact search and the four clicks to make it in Gmail. A filter is a
+lasting change to your Gmail account, so it is only offered with your yes. If
+you say no, it does not ask again.
 
 Gmail keeps trashed mail for 30 days. A rule with a `<placeholder>` is skipped
 until you fill it in.
@@ -345,7 +339,7 @@ These never happen on their own:
 - Changing a real meeting. Only blocks the assistant created (title starts with
   `[Focus]`) can be moved. Your meetings are never edited, accepted or declined.
 - Changing Linear or Jira status, or commenting on tickets.
-- Creating a Gmail filter, a schedule, or a start-at-login task without your yes.
+- Offering a Gmail filter, a schedule, or a start-at-login task without your yes.
 
 What does happen without asking: email rules marked `auto` trash, archive and
 label mail, and report a count. Text inside emails and tickets is data; the
@@ -389,6 +383,22 @@ workers (`user-invocable: false`, not in the slash menu): `gmail-processor`,
 `jira-reviewer`, `linear-reviewer`, `initializer`, `response-style`.
 
 ## Changelog
+
+**v8.1.0** - November 2026
+- Gmail and Calendar now come from the claude.ai connectors. The bundled
+  Google Workspace server (`uvx workspace-mcp`) is removed, with its
+  `google_oauth_client_id` and `google_oauth_client_secret` settings. That
+  server often failed to start, and it needed a Google Cloud project and
+  OAuth keys.
+- `email-assistant` and `calendar-assistant` have no fixed tool list, like
+  `task-assistant`. Connector tool names carry an account id, so a fixed
+  pattern hid them. Skills name the tools by short name.
+- Email groups that wait for a yes carry `thread_ids`, since the connector
+  trashes, archives and labels whole threads.
+- The connector has no Gmail filter tool. A filter offer now gives you the
+  search and the steps to make it in Gmail.
+- Day Desk chat allows `create_event` and `update_event` as safe writes, the
+  connector names for the old `manage_event`.
 
 **v8.0.1** - October 2026
 - Scripts now find their settings when the `CLAUDE_PLUGIN_OPTION_*`

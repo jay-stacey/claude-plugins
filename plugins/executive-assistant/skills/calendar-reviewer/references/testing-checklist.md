@@ -4,10 +4,10 @@ Developer-facing checks for this skill. Not needed at runtime.
 
 ## Reading
 
-- [ ] One ranged `get_events` call per picked calendar, with `detailed: true`
-- [ ] `time_min` and `time_max` carry explicit offsets, computed per date
-- [ ] A range across a daylight-saving change uses two different offsets
-- [ ] `page_token` is followed until it runs out
+- [ ] One ranged `list_events` call per picked calendar, with `orderBy: startTime` and `pageSize: 250`
+- [ ] `startTime` and `endTime` are local ISO times with no offset and no `Z`
+- [ ] A range across a daylight-saving change still reads the right hours from the returned offsets
+- [ ] `nextPageToken` is followed with `pageToken` until it runs out
 - [ ] Only the primary calendar and `calendar.includeCalendars` are read
 
 ## Time
@@ -37,4 +37,4 @@ Developer-facing checks for this skill. Not needed at runtime.
 - [ ] Spoken part has no tables or emoji headers
 - [ ] JSON matches `CalendarReport` in `docs/brief-contract.md`, every list present
 - [ ] No write tool is ever called
-- [ ] A Google failure returns empty `days` and one plain line
+- [ ] A connector failure returns empty `days` and one plain line

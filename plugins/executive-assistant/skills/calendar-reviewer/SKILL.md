@@ -2,7 +2,7 @@
 name: calendar-reviewer
 description: Reads the user's own Google Calendar events for the next few workdays, finds free time inside the workday, flags heavy days, prep needs, release-train collisions and other problems, and returns a CalendarReport. Read-only worker used by the calendar-assistant for the morning brief and for /timebox.
 user-invocable: false
-allowed-tools: mcp__google-workspace__list_calendars, mcp__google-workspace__get_events, mcp__google-workspace__query_freebusy, mcp__plugin_executive-assistant_google-workspace__list_calendars, mcp__plugin_executive-assistant_google-workspace__get_events, mcp__plugin_executive-assistant_google-workspace__query_freebusy, Read
+allowed-tools: Read
 ---
 
 # Calendar reviewer
@@ -14,6 +14,9 @@ the summary.
 
 This skill only reads. It never creates, changes, accepts or declines events.
 Writes belong to `calendar-manager`, and only for blocks the assistant made.
+
+Calendar tools come from the claude.ai Google Calendar connector. Their full names carry a connector id (`mcp__<id>__list_events`), so match them by the short name. If they are deferred, load them with ToolSearch first. The only tools you use are `list_calendars` and `list_events`
+(`get_event` and `search_events` when you need one event or a keyword search).
 
 Why the care below matters: this user has ADHD and time blindness. A meeting
 shown at the wrong time makes them late. A team event that is not theirs makes the
@@ -55,11 +58,16 @@ knows the profile needs filling in.
 
 ## Step 2: Fix the timezone before you read anything
 
-The configured zone is an IANA name, for example `America/Toronto`. Work out
-its UTC offset for each date you need. Offsets change with daylight saving:
-Toronto is `-04:00` from the second Sunday of March to the first Sunday of
-November, and `-05:00` the rest of the year. If Bash is available in this
-agent, the most reliable check is:
+The configured zone is an IANA name, for example `America/Toronto`. The
+connector takes `startTime` and `endTime` as local ISO times in the user's zone,
+without an offset and without `Z`, such as `2026-10-13T00:00:00`. It reads them
+in the calendar's own zone, so check that the calendar's zone matches the
+configured zone and say so once if it does not.
+
+Events come back with an offset on `start.dateTime` and `end.dateTime`, and
+offsets change with daylight saving: Toronto is `-04:00` from the second Sunday
+of March to the first Sunday of November, and `-05:00` the rest of the year. If
+Bash is available in this agent, the most reliable check is:
 
 ```bash
 python -c "import zoneinfo,datetime as d;z=zoneinfo.ZoneInfo('America/Toronto');print(d.datetime(2026,10,13,12,tzinfo=z).strftime('%z'))"
@@ -67,35 +75,40 @@ python -c "import zoneinfo,datetime as d;z=zoneinfo.ZoneInfo('America/Toronto');
 
 Then:
 
-- Always send `time_min` and `time_max` with an explicit offset, such as
-  `2026-10-13T00:00:00-04:00`. A bare date or a `Z` time reads the wrong day
-  at the edges.
-- Compute the offset separately for `time_min` and `time_max`. A five-day
-  range can cross a daylight-saving change.
-- Convert every event time Google returns into the configured zone before you
-  use it. Read the offset on the returned value; never use the clock digits
-  as they are. An event created in another zone (a webinar from Europe, an
-  invite stored in UTC) shows the wrong hour otherwise. This was a real bug.
+- Always send `startTime` and `endTime` as local ISO times without offset or
+  `Z`. Do not append an offset or `Z`; the connector rejects or misreads them.
+- Convert every event time the connector returns into the configured zone
+  before you use it. Read the offset on the returned `dateTime`; never use the
+  clock digits as they are. An event created in another zone (a webinar from
+  Europe, an invite stored in UTC) shows the wrong hour otherwise. This was a
+  real bug.
 
 See `references/time-and-ownership.md` for worked examples.
 
 ## Step 3: Read the events
 
 1. Call `list_calendars` once. The primary calendar's id is the user's Google
-   address. Use it as `user_google_email` on every call, and as "me" for the
-   ownership rule below.
+   address. Use it as "me" for the ownership rule below.
 2. Pick the calendars: the primary calendar, plus any id listed in
    `calendar.includeCalendars` in config (empty by default). Skip every other
    calendar, even if the user subscribes to it. Team and shared calendars are
    other people's plans.
-3. For each picked calendar, make one ranged `get_events` call covering all
+3. For each picked calendar, make one ranged `list_events` call covering all
    the days:
-   - `time_min`: first day at 00:00 with that day's offset.
-   - `time_max`: the day after the last day, at 00:00 with that day's offset.
-   - `detailed: true` (you need attendees, organizer, description and status).
-   - `single_events: true`, `max_results: 250`.
-   - If the response carries a `page_token`, keep calling with it until there
-     is none. Missing page two hides Thursday and Friday.
+   - `calendarId`: the picked calendar's id (`primary` for the main one).
+   - `startTime`: first day at 00:00, local ISO without offset or `Z`.
+   - `endTime`: the day after the last day, at 00:00, in the same form.
+   - `orderBy: "startTime"`, `pageSize: 250`. Events come back as single
+     events, with `id`, `summary`, `description`, `start`/`end` `dateTime`,
+     `attendees` (with `responseStatus` and `self`), `organizer.self`,
+     `htmlLink` and `eventType`.
+   - If the response carries a `nextPageToken`, call again with `pageToken`
+     until there is none. Missing page two hides Thursday and Friday.
+   - For a keyword question, use `search_events`; for one event, `get_event`.
+
+There is no free/busy call. Work out the free blocks from the events, as Step 6
+does. `suggest_time` can find a slot for a meeting with other people, but it is
+optional and the report does not need it.
 
 Workdays come from the profile (default Monday to Friday). If the start date
 is not a workday, begin on the next one. Count only workdays toward `days`.
@@ -120,7 +133,7 @@ For each kept event fill the contract fields:
 - `start`, `end`: local `HH:MM` after conversion.
 - `kind`:
   - `allday` when the event has a date and no time.
-  - `focus` when the type is `focusTime`, or the title starts with `[Focus]`
+  - `focus` when the `eventType` is `focusTime`, or the title starts with `[Focus]`
     or `Focus`.
   - `meet` when at least one other person is invited, or there is a
     conference link.
@@ -141,7 +154,7 @@ Per day:
 - `meeting_hours`: time covered by `meet` events inside the workday, merging
   overlaps so two clashing meetings are not counted twice. One decimal.
 - `focus_hours`: the same for `focus` events.
-- **Busy time** is every timed event that is not marked free (transparency
+- **Busy time** is every timed event that is not marked free (`availability` free, or transparency
   `transparent`), plus the profile fixtures for that weekday. All-day events
   are not busy unless they are of type `outOfOffice`.
 - `free_blocks`: gaps of 25 minutes or more between busy time, inside the
@@ -151,7 +164,7 @@ Per day:
 
 ## Step 7: Flags
 
-Add one flag per problem, each with one plain sentence and the `event_id`
+Add one flag per problem, each with one plain sentence and the event `id`
 where there is one. Skip a flag when nothing can be done about it (an event
 already over, for example).
 
@@ -191,7 +204,7 @@ For each one, flag `prep_needed` and make one prep task:
   an external meeting, or a review.
 - `first_step`: something that takes 5 minutes and needs no decision, such as
   "Open last week's notes and copy the open items."
-- `source`: `calendar:<event_id>`.
+- `source`: `calendar:<event id>`.
 
 Keep at most five prep tasks, soonest and most senior first. Flag the rest
 without a task and say how many you held back. Do not create the tasks
@@ -229,8 +242,8 @@ contract shape. Every list is present, empty when there is nothing.
 
 ## When something fails
 
-- Google needs sign-in or does not connect: say so in one line, suggest
-  `/mcp`, and return the report with empty `days`, so the parent can carry on
+- The Google Calendar connector is missing or not connected: say so in one line,
+  suggest connecting it (claude.ai Settings > Connectors), and return the report with empty `days`, so the parent can carry on
   with the other sources.
 - One calendar fails but another works: report what you have and name the
   calendar that failed.

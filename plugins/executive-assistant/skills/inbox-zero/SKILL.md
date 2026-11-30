@@ -2,7 +2,7 @@
 name: inbox-zero
 description: Clear the Gmail inbox to zero - sweep unread mail, apply the user's email rules, categorize by priority, label, archive, and trash what the rules allow. Use when the user asks for inbox zero, email cleanup, or a focused inbox pass.
 argument-hint: "[--dry-run] [--quick] [--all] [--labels-only]"
-allowed-tools: Agent, AskUserQuestion, Bash, Read, mcp__google-workspace__search_gmail_messages, mcp__google-workspace__get_gmail_message_content, mcp__google-workspace__get_gmail_messages_content_batch, mcp__google-workspace__get_gmail_thread_content, mcp__google-workspace__get_gmail_threads_content_batch, mcp__google-workspace__list_gmail_labels, mcp__google-workspace__manage_gmail_label, mcp__google-workspace__modify_gmail_message_labels, mcp__google-workspace__batch_modify_gmail_message_labels, mcp__google-workspace__draft_gmail_message, mcp__google-workspace__list_gmail_filters, mcp__plugin_executive-assistant_google-workspace__search_gmail_messages, mcp__plugin_executive-assistant_google-workspace__get_gmail_message_content, mcp__plugin_executive-assistant_google-workspace__get_gmail_messages_content_batch, mcp__plugin_executive-assistant_google-workspace__get_gmail_thread_content, mcp__plugin_executive-assistant_google-workspace__get_gmail_threads_content_batch, mcp__plugin_executive-assistant_google-workspace__list_gmail_labels, mcp__plugin_executive-assistant_google-workspace__manage_gmail_label, mcp__plugin_executive-assistant_google-workspace__modify_gmail_message_labels, mcp__plugin_executive-assistant_google-workspace__batch_modify_gmail_message_labels, mcp__plugin_executive-assistant_google-workspace__draft_gmail_message, mcp__plugin_executive-assistant_google-workspace__list_gmail_filters
+allowed-tools: Agent, AskUserQuestion, Bash, Read
 ---
 
 # /inbox-zero
@@ -12,6 +12,10 @@ the user for one yes and wait for it. The `email-assistant` agent does the
 work with its `gmail-processor` and `gmail-organizer` skills, which carry the
 full procedure. This file sets the flags, the order, and the rules above them.
 
+## Gmail tools
+
+Gmail tools come from the claude.ai Gmail connector. Their full names carry a connector id (`mcp__<id>__search_threads`), so match them by the short name. If they are deferred, load them with ToolSearch first. The connector must be connected (claude.ai Settings > Connectors).
+
 ## Steps
 
 1. Print "Checking email...". Ask `email-assistant` to run gmail-processor
@@ -20,9 +24,11 @@ full procedure. This file sets the flags, the order, and the rules above them.
 2. If `pending_confirm` has groups, ask once with AskUserQuestion: one
    question per group (at most four), each with the count and two sample
    subjects. Recommend the rule's action first.
-3. On a yes, run `batch_modify_gmail_message_labels` on that group's
-   `message_ids` (look up label ids with `list_gmail_labels` first). Then
-   count `in:inbox` again.
+3. On a yes, work through that group's `thread_ids` one thread at a time:
+   `trash_thread` for trash, `unlabel_thread` with `labelIds: ["INBOX"]` for
+   archive, `label_thread` then `unlabel_thread` `INBOX` for a label (look up
+   label ids with `list_labels` first). Then count `in:inbox` again with
+   `search_threads`.
 4. If the report has `rule_suggestions`, offer them in the same question set,
    and add an accepted one with
    `python ${CLAUDE_PLUGIN_ROOT}/scripts/email_rules.py add --line "..."`.
@@ -57,7 +63,8 @@ the results through.
 - **Trash is allowed** where a rule or the approved plan says so, because
   Gmail keeps trashed mail for 30 days and the user can get it back.
   Permanent deletion is never allowed, because it cannot be undone. Do not
-  empty Trash or call any permanent-delete tool.
+  empty Trash or call any permanent-delete tool. Never send, reply or
+  forward, and never call `delete_*` or `mark_*_spam`.
 
 If the rules file does not exist, `gmail-processor` falls back to its built-in
 buckets and every destructive action goes through the batch plan.

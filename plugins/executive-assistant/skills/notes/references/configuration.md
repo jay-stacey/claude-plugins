@@ -38,7 +38,6 @@ settings through `userConfig`, and prefer a configured option over either.
 
 ## Secrets
 
-`google_oauth_client_id` and `google_oauth_client_secret` are marked
-`sensitive`, so they are kept in secure storage rather than `settings.json` and
-are substituted directly into `.mcp.json` via `${user_config.*}`. Skills never
-need to read them, and must never print them.
+The plugin has no secret settings. Gmail and Calendar sign in through the
+claude.ai connectors, which keep their own login. If a future setting is marked
+`sensitive`, skills never read or print it.

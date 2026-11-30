@@ -14,7 +14,7 @@ A Claude Code plugin marketplace named `personal-plugins`. The catalog is
 
 | Plugin | Kind | Main entry |
 |---|---|---|
-| `executive-assistant` | Markdown skills + agents + MCP | `/daily-prep`, `/inbox-zero`, `/timebox`, `/init` |
+| `executive-assistant` | Markdown skills + agents + Python dashboard | `/daily-prep`, `/inbox-zero`, `/timebox`, `/init` |
 | `session-manager` | Markdown skills + agent + TypeScript hooks mod | `/manager`, `/organize` |
 | `voice-replies` | TypeScript hooks mod + Python TTS server | `/voice-replies` |
 | `session-brief` | TypeScript hooks mod | `/session-brief` |
@@ -82,7 +82,7 @@ npm --prefix plugins/executive-assistant/skills/notes-viewer/editor run build
 - `author` is required, because CI runs `--strict`.
 - `context: fork` is a skill field. Agents ignore it.
 - Secrets go in `plugin.json` `userConfig` with `"sensitive": true`. Reference
-  them as `${user_config.<key>}` (see executive-assistant `.mcp.json`).
+  them as `${user_config.<key>}` in the file that needs them.
 - Commands and skills are the same mechanism. A skill at
   `skills/<name>/SKILL.md` creates `/<name>`. Keep entry-point skills thin and
   route with `context: fork` + `agent: <agent-name>`.
@@ -124,8 +124,10 @@ Commit titles follow `<plugin> <version>: <what changed>` or
 - Settings come from `plugin.json` `userConfig` (`/plugin configure`).
   `config/default.json` + `config/schema.json` hold the full option set.
   `config/examples/` holds role configs. `config/presets/` holds personalities.
-- Gmail and Calendar use the bundled Google Workspace MCP server (`.mcp.json`,
-  run with `uvx`). Slack, Atlassian, and Linear MCP servers are optional.
+- Gmail and Calendar use the claude.ai Gmail and Google Calendar connectors.
+  Connector tool names carry an account id (`mcp__<id>__list_events`), so
+  agents that use them have no fixed `tools:` list and skills name tools by
+  short name. Slack, Atlassian, and Linear connectors are optional.
 - Tasks are markdown files in `{vault}/tasks/`. `scripts/tasks.py` owns every
   read and write of them; skills and the dashboard call it and never edit task
   files directly. Its tests: `python -m unittest discover -s plugins/executive-assistant/tests`.
