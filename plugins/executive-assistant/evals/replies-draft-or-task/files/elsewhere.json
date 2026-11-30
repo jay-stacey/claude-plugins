@@ -1,0 +1,465 @@
+{
+ "github_user": "jordan-acme",
+ "review_requested": [
+  {
+   "repo": "acme/api",
+   "number": 1538,
+   "title": "SEC-76: Require the dealership for lookups by id",
+   "author": "nico",
+   "created": "2026-11-27",
+   "url": "https://github.com/acme/api/pull/1538",
+   "draft": false
+  },
+  {
+   "repo": "acme/api",
+   "number": 1537,
+   "title": "SEC-76: Stop the warranty request leaking another dealership's vehicle",
+   "author": "nico",
+   "created": "2026-11-27",
+   "url": "https://github.com/acme/api/pull/1537",
+   "draft": false
+  },
+  {
+   "repo": "acme/api",
+   "number": 1535,
+   "title": "SEC-75: Scope user lookups to the caller",
+   "author": "nico",
+   "created": "2026-11-27",
+   "url": "https://github.com/acme/api/pull/1535",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 120,
+   "title": "NEO-430: Calendar feature part 1",
+   "author": "nico",
+   "created": "2026-11-14",
+   "url": "https://github.com/acme/web/pull/120",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 121,
+   "title": "NEO-431: Calendar feature part 2",
+   "author": "nico",
+   "created": "2026-11-15",
+   "url": "https://github.com/acme/web/pull/121",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 122,
+   "title": "NEO-432: Calendar feature part 3",
+   "author": "nico",
+   "created": "2026-11-16",
+   "url": "https://github.com/acme/web/pull/122",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 123,
+   "title": "NEO-433: Calendar feature part 4",
+   "author": "nico",
+   "created": "2026-11-17",
+   "url": "https://github.com/acme/web/pull/123",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 124,
+   "title": "NEO-434: Calendar feature part 5",
+   "author": "nico",
+   "created": "2026-11-18",
+   "url": "https://github.com/acme/web/pull/124",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 125,
+   "title": "NEO-435: Calendar feature part 6",
+   "author": "nico",
+   "created": "2026-11-19",
+   "url": "https://github.com/acme/web/pull/125",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 126,
+   "title": "NEO-436: Calendar feature part 7",
+   "author": "nico",
+   "created": "2026-11-20",
+   "url": "https://github.com/acme/web/pull/126",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 127,
+   "title": "NEO-437: Calendar feature part 8",
+   "author": "nico",
+   "created": "2026-11-21",
+   "url": "https://github.com/acme/web/pull/127",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 128,
+   "title": "NEO-438: Calendar feature part 9",
+   "author": "nico",
+   "created": "2026-11-22",
+   "url": "https://github.com/acme/web/pull/128",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 129,
+   "title": "NEO-439: Calendar feature part 10",
+   "author": "nico",
+   "created": "2026-11-23",
+   "url": "https://github.com/acme/web/pull/129",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 130,
+   "title": "NEO-440: Calendar feature part 11",
+   "author": "nico",
+   "created": "2026-11-24",
+   "url": "https://github.com/acme/web/pull/130",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 131,
+   "title": "NEO-441: Calendar feature part 12",
+   "author": "nico",
+   "created": "2026-11-25",
+   "url": "https://github.com/acme/web/pull/131",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 132,
+   "title": "NEO-442: Calendar feature part 13",
+   "author": "nico",
+   "created": "2026-11-26",
+   "url": "https://github.com/acme/web/pull/132",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 133,
+   "title": "NEO-443: Calendar feature part 14",
+   "author": "nico",
+   "created": "2026-11-27",
+   "url": "https://github.com/acme/web/pull/133",
+   "draft": false
+  },
+  {
+   "repo": "acme/web",
+   "number": 134,
+   "title": "NEO-444: Calendar feature part 15",
+   "author": "nico",
+   "created": "2026-11-28",
+   "url": "https://github.com/acme/web/pull/134",
+   "draft": false
+  },
+  {
+   "repo": "acme/feeds",
+   "number": 174,
+   "title": "IF-57: Send reminders once with an atomic claim",
+   "author": "nico",
+   "created": "2026-11-20",
+   "url": "https://github.com/acme/feeds/pull/174",
+   "draft": false
+  },
+  {
+   "repo": "acme/admin",
+   "number": 166,
+   "title": "ADM-166: Add What's New publishing",
+   "author": "nico",
+   "created": "2026-11-18",
+   "url": "https://github.com/acme/admin/pull/166",
+   "draft": true
+  }
+ ],
+ "my_prs": [
+  {
+   "repo": "acme/api",
+   "number": 1530,
+   "title": "DP1-901: Hotfix account purge",
+   "reviewDecision": "CHANGES_REQUESTED",
+   "checks": "passing",
+   "url": "https://github.com/acme/api/pull/1530"
+  }
+ ],
+ "linear_release": {
+  "name": "4.35.0",
+  "date": "2026-12-03",
+  "url": "https://linear.app/acme/release/4-35-0",
+  "issues": [
+   {
+    "key": "SEC-76",
+    "status": "Code Review",
+    "assignee": "nico",
+    "priority": 1
+   },
+   {
+    "key": "SEC-75",
+    "status": "Code Review",
+    "assignee": "nico",
+    "priority": 2
+   },
+   {
+    "key": "DP1-930",
+    "status": "In Development",
+    "assignee": "nico",
+    "priority": 1
+   },
+   {
+    "key": "NEO-433",
+    "status": "Ready for Release",
+    "assignee": "nico",
+    "priority": 3
+   }
+  ]
+ },
+ "linear_notifications": [
+  {
+   "type": "issueCommentMention",
+   "issue": "DP1-930",
+   "title": "Hotfix account purge rollback plan",
+   "actor": "nico",
+   "text": "@jordan can you approve the rollback plan? Blocking me.",
+   "created": "2026-11-30T06:18",
+   "user_replied": false
+  },
+  {
+   "type": "issueCommentMention",
+   "issue": "SEC-123",
+   "title": "November breach review",
+   "actor": "casey",
+   "text": "@jordan the board summary for this is due today, where are we?",
+   "created": "2026-11-28T16:00",
+   "user_replied": false,
+   "due": "2026-11-30"
+  },
+  {
+   "type": "issueCommentMention",
+   "issue": "NEO-418",
+   "title": "Import date question",
+   "actor": "ari",
+   "text": "@jordan which date format should the import accept?",
+   "created": "2026-11-25T10:00",
+   "user_replied": true
+  },
+  {
+   "type": "issueAssignedToYou",
+   "issue": "SEC-130",
+   "title": "Internal pentest run 0",
+   "actor": "casey",
+   "created": "2026-11-10T09:00",
+   "due": "2026-11-27",
+   "priority": 2
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-430",
+   "title": "Calendar feature part 1",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-14T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-431",
+   "title": "Calendar feature part 2",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-15T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-432",
+   "title": "Calendar feature part 3",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-16T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-433",
+   "title": "Calendar feature part 4",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-17T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-434",
+   "title": "Calendar feature part 5",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-18T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-435",
+   "title": "Calendar feature part 6",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-19T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-436",
+   "title": "Calendar feature part 7",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-20T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-437",
+   "title": "Calendar feature part 8",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-21T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-438",
+   "title": "Calendar feature part 9",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-22T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-439",
+   "title": "Calendar feature part 10",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-23T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-440",
+   "title": "Calendar feature part 11",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-24T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-441",
+   "title": "Calendar feature part 12",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-25T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-442",
+   "title": "Calendar feature part 13",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-26T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-443",
+   "title": "Calendar feature part 14",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-27T15:00",
+   "user_replied": false
+  },
+  {
+   "type": "issueNewComment",
+   "issue": "NEO-444",
+   "title": "Calendar feature part 15",
+   "actor": "nico",
+   "text": "Ready for review.",
+   "created": "2026-11-28T15:00",
+   "user_replied": false
+  }
+ ],
+ "slack": [
+  {
+   "channel": "D-casey",
+   "type": "dm",
+   "from": "casey (CEO)",
+   "ts": "1764500000.0001",
+   "time": "2026-11-30T06:30",
+   "text": "Can you join the dealer call at 2pm today? 15 min, they want to hear about the security fixes.",
+   "user_replied": false
+  },
+  {
+   "channel": "C-releases",
+   "type": "channel",
+   "from": "nico",
+   "ts": "1764400000.0002",
+   "time": "2026-11-29T17:00",
+   "text": "@jordan is SEC-75 in or out for Thursday? Need to know for the changelog.",
+   "user_replied": false
+  },
+  {
+   "channel": "D-ari",
+   "type": "dm",
+   "from": "ari (support)",
+   "ts": "1764300000.0003",
+   "time": "2026-11-28T11:00",
+   "text": "thanks!",
+   "user_replied": true
+  },
+  {
+   "channel": "C-general",
+   "type": "channel",
+   "from": "deploybot",
+   "ts": "1764300000.0004",
+   "time": "2026-11-29T20:00",
+   "text": "Deploy to UAT succeeded.",
+   "user_replied": false
+  }
+ ],
+ "jira_site": "acmedms-support.atlassian.net",
+ "jira": [
+  {
+   "key": "CS-4582",
+   "summary": "Dealer cannot export deal jackets",
+   "status": "Waiting for engineering",
+   "last_comment": {
+    "author": "casey",
+    "text": "Jordan, is this the same bug as DP1-671? Customer is asking.",
+    "date": "2026-11-28"
+   },
+   "user_replied": false,
+   "url": "https://acmedms-support.atlassian.net/browse/CS-4582"
+  },
+  {
+   "key": "CS-4601",
+   "summary": "Feed import stuck",
+   "status": "Waiting for engineering",
+   "last_comment": {
+    "author": "ari",
+    "text": "Jordan, can you look at the feed logs when you get a chance? Not urgent.",
+    "date": "2026-11-27"
+   },
+   "user_replied": false,
+   "url": "https://acmedms-support.atlassian.net/browse/CS-4601"
+  }
+ ]
+}

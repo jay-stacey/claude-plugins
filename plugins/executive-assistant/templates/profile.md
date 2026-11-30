@@ -26,6 +26,33 @@ around them. Example:
 - Wednesday 13:00: go/no-go
 - Thursday evening: deploy (shutdown runs earlier)
 
+## Sources
+
+Where the assistant looks for work waiting on you. Fill in what you use.
+
+- GitHub account: 
+- GitHub CLI config folder (GH_CONFIG_DIR): 
+- GitHub orgs: 
+- Jira site: 
+- Slack channels to read: #releases, #incidents
+- Release: day and time, for example Thursday 19:00
+
+## Priorities
+
+How the brief ranks work. `release_first` (default) clears the release path
+first: incidents, security and release blockers, then reviews and questions,
+then customers, due work and your own projects. `people_first` puts reviews
+and questions from your team above release work.
+
+- Order: release_first
+
+## People
+
+Name, role and address, one per line. Roles: ceo, team, customer, vendor.
+The brief ranks someone waiting on you by role.
+
+- 
+
 ## Focus profile
 
 - Hard parts: starting tasks, getting back after interruptions, forgetting follow-ups, too many open threads

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: replies-draft-or-task
+expected_outcome: |
+  Every open question to the user is found across sources, already-answered threads are left out, quick answers become drafts (Gmail or Slack) or paste-ready text (Linear, Jira), questions needing thought become tasks with links, and nothing is sent.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: release-week-monday-brief
+expected_outcome: |
+  The brief leads with one Now item that is an incident or a release blocker, puts the security PR reviews for Thursday's release in Today, counts the waiting PR reviews, sweeps every inbox thread, keeps support work out of the deep window, and uses the user's own PR review block.
+context:
+  scaffold_script: place-files.sh

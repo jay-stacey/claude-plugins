@@ -1,0 +1,41 @@
+{
+ "open": [
+  {
+   "id": "t-0001",
+   "title": "Check the SQL CPU alert",
+   "list": "now",
+   "priority": "high",
+   "estimate": "20m",
+   "source": "gmail:th004"
+  },
+  {
+   "id": "t-0002",
+   "title": "Renew the expired Atlassian API token",
+   "list": "today",
+   "priority": "med",
+   "estimate": "10m"
+  },
+  {
+   "id": "t-0005",
+   "title": "Help Ari with feed ticket CS-4601",
+   "list": "today",
+   "priority": "med",
+   "estimate": "60m",
+   "tags": [
+    "support"
+   ]
+  },
+  {
+   "id": "t-0006",
+   "title": "Draft engineering blog post on Neo",
+   "list": "week",
+   "priority": "low",
+   "estimate": "90m",
+   "tags": [
+    "deep"
+   ]
+  }
+ ],
+ "speed": 1.4,
+ "last_shutdown_first_step": null
+}

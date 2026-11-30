@@ -69,13 +69,21 @@ without `Z`.
      30 minutes between 11:00 and 13:30 if 11:30 is taken.
    - Book at most 75% of the day's free minutes. The rest is slack for
      overruns, breaks and the things nobody planned.
-3. **Order.** Sort tasks by priority (high, med, low), then by due date, then
-   by the list order the parent gave.
+3. **Order.** Keep the parent's order. The morning brief sends tasks already
+   ranked by `scripts/priority.py`; do not re-sort them by priority or due
+   date. For other callers, sort by priority, then due date.
 4. **Where each kind goes.**
    - Deep tasks go in the deep window first, earliest and longest blocks
      first. If the deep window is full, use collab time. Do not put deep work
      after 13:30 unless nothing else is free, and say so when you do.
-   - Admin tasks go after 13:30. If there is no admin time, use collab time.
+   - Admin, support and quick-reply tasks go after 13:30, never in the deep
+     window. If there is no admin time, use collab time.
+   - The user's own recurring blocks named for a kind of work ("PR review",
+     "Build", "Deep work") are already reserved for it. Assign matching tasks
+     to them in `assigned` (`event_id`, `task_ids`) instead of creating a new
+     block. Never edit those events.
+   - Leave release, deploy and code-freeze slots from the profile's Recurring
+     week free of new blocks.
    - Shallow tasks fill collab time, then whatever is left.
 5. **Group by kind of work.** Put tasks of the same kind that sit next to each
    other into one block. One block per stretch of work, not one per task.

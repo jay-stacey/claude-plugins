@@ -75,9 +75,12 @@ Everything else is the title.
   planned 30m, that is about 50m at your usual speed".
 - **Source**: link back to the email, Linear issue or meeting it came from.
 
-Linear stays the system of record for engineering work. Do not create a task
-that copies a Linear issue. Link the issue from a task only when there is extra
-personal work around it, such as "prep my comments on NEO-412".
+Linear stays the system of record for engineering work. Never copy an issue's
+description, status or sub-tasks into a task. A **pointer task** is fine and
+expected: when the morning brief puts a Linear issue, a PR or a ticket in Now or
+Today, it adds a task that holds only the user's next action ("Review SEC-76 PR
+1538"), a 5-minute first step and the link as `source`. One pointer per source;
+check `list --all` for the same `source` first.
 
 ## Answering the user
 
