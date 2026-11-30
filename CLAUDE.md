@@ -14,7 +14,7 @@ A Claude Code plugin marketplace named `personal-plugins`. The catalog is
 
 | Plugin | Kind | Main entry |
 |---|---|---|
-| `executive-assistant` | Markdown skills + agents + MCP | `/daily-prep`, `/inbox-zero`, `/timebox`, `/init` |
+| `executive-assistant` | Markdown skills + agents + Python dashboard | `/daily-prep`, `/inbox-zero`, `/timebox`, `/init` |
 | `session-manager` | Markdown skills + agent + TypeScript hooks mod | `/manager`, `/organize` |
 | `voice-replies` | TypeScript hooks mod + Python TTS server | `/voice-replies` |
 | `session-brief` | TypeScript hooks mod | `/session-brief` |
@@ -82,7 +82,7 @@ npm --prefix plugins/executive-assistant/skills/notes-viewer/editor run build
 - `author` is required, because CI runs `--strict`.
 - `context: fork` is a skill field. Agents ignore it.
 - Secrets go in `plugin.json` `userConfig` with `"sensitive": true`. Reference
-  them as `${user_config.<key>}` (see executive-assistant `.mcp.json`).
+  them as `${user_config.<key>}` in the file that needs them.
 - Commands and skills are the same mechanism. A skill at
   `skills/<name>/SKILL.md` creates `/<name>`. Keep entry-point skills thin and
   route with `context: fork` + `agent: <agent-name>`.
