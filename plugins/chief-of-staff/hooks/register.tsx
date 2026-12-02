@@ -108,6 +108,10 @@ let becoming: Promise<void> | null = null
 let options: PluginOptions = {}
 // True once a prompt.compose hook ran here, so the persona is in the system prompt.
 let composeSeen = false
+// True after a compaction of the Chief's conversation while compose does not reach this
+// plugin: the persona that rode in on the /chief prompt may be gone, so the next prompt
+// carries it again.
+let personaPending = false
 // Set by `/chief stop` or `/chief status`, so the skill's own load does not claim the role.
 let skipSkillClaimUntil = -Infinity
 // The last refused claim: /chief from the prompt and the skill's own load get the same answer.
@@ -223,9 +227,16 @@ export const register: Register = (on, opts) => {
         // Where prompt.compose does not reach this plugin (an organization's managed
         // settings), the persona rides along with the /chief prompt instead.
         if (!composeSeen && persona !== '') {
+          personaPending = false
           const context = `Chief of Staff persona for this session:\n\n${persona}`
           return next({ ...e, context: [...(e.context ?? []), context] })
         }
+      }
+      if (isChief && personaPending && !composeSeen && persona !== '') {
+        personaPending = false
+        log($, 'persona: added again after a compaction')
+        const context = `Chief of Staff persona for this session (added again after the conversation was compacted):\n\n${persona}`
+        return next({ ...e, context: [...(e.context ?? []), context] })
       }
     } catch (err) {
       log($, `prompt.submit: ${String(err)}`)
@@ -276,6 +287,19 @@ export const register: Register = (on, opts) => {
       log($, `Skill tool call: ${String(err)}`)
     }
     return next(e)
+  })
+
+  // A compaction can summarize away the persona that rode in on the /chief prompt.
+  // Only the main conversation's own compaction counts; a precompute installs nothing.
+  on('session.compact', async ($, e, next) => {
+    const result = await next(e)
+    try {
+      const done = (result as { messages?: unknown }).messages !== undefined
+      if (done && isChief && e.agentId === undefined && e.trigger !== 'precompute') personaPending = true
+    } catch (err) {
+      log($, `session.compact: ${String(err)}`)
+    }
+    return result
   })
 
   on('prompt.compose', async ($, e, next) => {
