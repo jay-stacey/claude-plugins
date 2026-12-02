@@ -20,6 +20,12 @@ const TOOL_FULL = 'mcp__chief-of-staff__cos_sessions'
 const ACT_TOOL = 'cos_act'
 const ACT_TOOL_FULL = 'mcp__chief-of-staff__cos_act'
 const SESSIONS_SERVER = 'ccd_session_mgmt'
+// The app's pull request tools: get_status reads any session's bound PR, its checks,
+// review and merge state from the app's cache, with no permission prompt.
+const PR_SERVER = 'ccd_pr'
+// A list answer reuses a PR read this young; a one-session answer always reads again.
+const PR_LIST_MAX_AGE_MS = 60_000
+const PR_CALL_TIMEOUT_MS = 4_000
 const PERSONA_ID = 'chief-of-staff:persona'
 const POLL_WAIT_S = 25
 // A pause between long polls, so a server that answers at once never spins the loop.
@@ -122,6 +128,8 @@ const handoffs = new Map<string, { verb: ActionVerb; sessionId: string; until: n
 const doneItems = new Map<string, { body: Record<string, unknown>; at: number }>()
 const runningItems = new Set<string>()
 const recentStarts = new Map<string, number>()
+// The last PR status read per session id: when it was read, and the PR or null for none.
+const prCache = new Map<string, { at: number; pr: PrSummary | null }>()
 // The console or voice prompt Jev advised on, until the Chief starts a session for it or
 // its turn ends: what the Chief really did goes to Jev's log. A prompt that arrives while
 // another turn runs may be scored on that turn; the log is a measure, not a control.
@@ -1808,9 +1816,11 @@ async function registerTool($: EngineInterface, inPrompt: boolean): Promise<void
       "Chief of Staff: Jay's open Claude sessions (desktop app, terminal and background) and their state, from " +
       'the local Chief of Staff server. No input lists the sessions in view (live or active lately) with id, ' +
       'kind, title, state (you = waiting on Jay, active = working now, wait = idle or waiting on something else, ' +
-      'stale), stateReason, summary, needsAction and which actions the Chief can take. { "id": "local_..." } ' +
-      'returns one session in more detail. { "all": true } lists every open session. Call this first, before ' +
-      'cos_act or the session tools.',
+      'stale), stateReason, summary, needsAction and which actions the Chief can take. A desktop session with ' +
+      'a pull request also has pr: its url, checks (passing, failing, pending, failingNames), review, ' +
+      'mergeable, mergeState, inMergeQueue, autoFix and readAgo, read live from the app. { "id": "local_..." } ' +
+      'returns one session in more detail and always reads its pr again. { "all": true } lists every open ' +
+      'session. Call this first, before cos_act or the session tools, and again before any status sentence.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1834,9 +1844,12 @@ async function sessionsForModel($: EngineInterface, id: string | undefined, all:
       if (res.status === 404) return JSON.stringify({ error: 'No open session has that id.' })
       if (!res.ok || res.json === null) throw new Error(`answered ${res.status}`)
       const s = res.json as unknown as ChiefSession
+      // One session: always read its PR again, so a status claim never rests on an old read.
+      const pr = hasPr(s) ? await prStatus($, s.id, 0, at) : undefined
       return JSON.stringify({
         ...compact(s, at),
         repo: s.repo, branch: s.branch, prNumber: s.prNumber, prState: s.prState,
+        ...(pr !== undefined ? { pr } : {}),
         childIds: s.childIds,
       })
     }
@@ -1848,10 +1861,12 @@ async function sessionsForModel($: EngineInterface, id: string | undefined, all:
     const shown = all ? others : others.filter(s => s.inView !== false)
     shown.sort((a, b) => (STATE_ORDER[a.state] ?? 9) - (STATE_ORDER[b.state] ?? 9) ||
       (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
+    const prs = await Promise.all(shown.map(s =>
+      hasPr(s) && s.state !== 'stale' ? prStatus($, s.id, PR_LIST_MAX_AGE_MS, at) : Promise.resolve(undefined)))
     return JSON.stringify({
       counts: res.json.countsInView ?? res.json.counts,
       liveStatusMayBeOld: res.json.liveStale === true,
-      sessions: shown.map(s => compact(s, at)),
+      sessions: shown.map((s, i) => (prs[i] !== undefined ? { ...compact(s, at), pr: prs[i] } : compact(s, at))),
       notShown: others.length - shown.length,
     })
   } catch (err) {
@@ -1860,6 +1875,99 @@ async function sessionsForModel($: EngineInterface, id: string | undefined, all:
       error: 'The Chief of Staff server is not answering. Ask Jay to run /chief again.',
       detail: String(err),
     })
+  }
+}
+
+// ------------------------------------------------------------ PR status ---
+
+// What the Chief needs to say where a pull request stands, from the app's get_status.
+// `url` is the only link the Chief gives Jay, so it never guesses a repo.
+type PrSummary = {
+  number: number | null
+  url: string | null
+  state: string | null
+  draft: boolean
+  checks: { passing: number; failing: number; pending: number; failingNames: string[] } | null
+  review: string | null
+  mergeable: string | null
+  mergeState: string | null
+  inMergeQueue: boolean
+  autoFix: boolean
+  readAgo: string
+}
+
+// A desktop session the app knows a pull request for. Terminal and background sessions
+// (cli_ and bg_ ids) have no PR bar, so get_status has nothing for them.
+function hasPr(s: ChiefSession): boolean {
+  return s.id.startsWith('local_') && typeof s.prNumber === 'number'
+}
+
+// The session's PR, from the cache when it is younger than `maxAgeMs`. A failed read keeps
+// the last good one, marked by its age; with none, it answers null and says so in the log.
+async function prStatus($: EngineInterface, id: string, maxAgeMs: number, at: number): Promise<PrSummary | null> {
+  const hit = prCache.get(id)
+  if (hit !== undefined && at - hit.at < maxAgeMs) return withAge(hit.pr, at - hit.at)
+  try {
+    const result = await Promise.race([
+      $.mcp.call(PR_SERVER, 'get_status', { session_id: id }),
+      new Promise<never>((_, reject) => $.clock.after(PR_CALL_TIMEOUT_MS, () => reject(new Error('timed out')))),
+    ])
+    if (result.isError) throw new Error(textOf(result.content) || 'get_status failed')
+    const pr = summarizePr(result.structuredContent ?? parseJson(textOf(result.content)))
+    prCache.set(id, { at, pr })
+    return withAge(pr, 0)
+  } catch (err) {
+    log($, `pr status for ${id}: ${String(err)}`)
+    return hit !== undefined ? withAge(hit.pr, at - hit.at) : null
+  }
+}
+
+function withAge(pr: PrSummary | null, ms: number): PrSummary | null {
+  return pr === null ? null : { ...pr, readAgo: ago(ms) }
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+// get_status's answer as a PrSummary, or null when the session has no bound PR.
+export function summarizePr(raw: unknown): PrSummary | null {
+  if (raw === null || typeof raw !== 'object') return null
+  const j = raw as Record<string, unknown>
+  const pr = j.pr as Record<string, unknown> | undefined
+  if (j.bound === false || pr === undefined || pr === null || typeof pr !== 'object') return null
+  const c = j.checks as Record<string, unknown> | undefined
+  const num = (v: unknown) => (typeof v === 'number' ? v : 0)
+  const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null)
+  const review = j.reviewDecision ?? (j.review as Record<string, unknown> | undefined)?.decision ?? pr.reviewDecision
+  const queue = j.mergeQueue as Record<string, unknown> | undefined
+  const monitor = j.monitor as Record<string, unknown> | undefined
+  return {
+    number: typeof pr.number === 'number' ? pr.number : null,
+    url: str(pr.url),
+    state: str(pr.state),
+    draft: pr.draft === true,
+    checks: c !== undefined && c !== null && c.available !== false
+      ? {
+          passing: num(c.passing),
+          failing: num(c.failing),
+          pending: num(c.pending),
+          failingNames: (Array.isArray(c.failingChecks) ? c.failingChecks : [])
+            .map(x => (typeof x === 'string' ? x : str((x as Record<string, unknown> | null)?.name) ?? ''))
+            .filter(x => x !== '')
+            .slice(0, 5),
+        }
+      : null,
+    review: str(review),
+    mergeable: str(j.mergeable),
+    mergeState: str(j.mergeStateStatus),
+    inMergeQueue: queue?.queued === true,
+    autoFix: monitor?.auto_fix === true,
+    readAgo: 'just now',
   }
 }
 
