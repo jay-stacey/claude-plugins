@@ -21,6 +21,8 @@ BUSY_RETRY_S = 5
 STALE_DIGEST_AFTER = 9 * 60    # minutes after midnight, local time
 MAX_STALE_NAMES = 5
 REPEAT_YOU_S = 600      # one "waiting on Jay" notice per session per 10 minutes
+TOLD_KEEP_S = 6 * 3600  # what the Chief was told about a session is remembered this long
+DONE_REPEAT_S = 900     # one "finished its turn" notice per session per 15 minutes
 MAX_DATA_TITLE = 80
 UNSAFE_RE = re.compile("[\x00-\x1f\x7f​-‏‪-‮⁦-⁩\"'`‘’“”"
                        "\\[\\]{}<>()]")
@@ -45,8 +47,13 @@ def _ref(s):
 
 
 class Notices:
-    """`state_path` keeps the daily stale notice's day and the last "waiting on Jay"
-    notice per session, so a restart repeats neither."""
+    """`state_path` keeps the daily stale notice's day, the last "waiting on Jay"
+    notice per session, and what the Chief was last told about each session, so a
+    restart repeats none of them.
+
+    `told` is the server's memory of what already reached the Chief: per session, a
+    fingerprint of the last notice it was sent and when. A new notice with the same
+    fingerprint is old news and never becomes a prompt, so the Chief cannot repeat it."""
 
     def __init__(self, state_path=None, clock=time.time):
         self.prev = None
@@ -55,6 +62,7 @@ class Notices:
         self.last_prompt_at = float("-inf")
         self.stale_day = None
         self.you_at = {}
+        self.told = {}
         self.ids = itertools.count(1)
         self.state_path = state_path
         self.clock = clock
@@ -71,29 +79,41 @@ class Notices:
             self.stale_day = data.get("staleDay") if isinstance(data.get("staleDay"), str) else None
             you = data.get("youAt") if isinstance(data.get("youAt"), dict) else {}
             self.you_at = {k: float(v) for k, v in you.items() if isinstance(v, (int, float))}
+            told = data.get("told") if isinstance(data.get("told"), dict) else {}
+            self.told = {k: {"fp": v["fp"], "at": float(v["at"])} for k, v in told.items()
+                         if isinstance(v, dict) and isinstance(v.get("fp"), str)
+                         and isinstance(v.get("at"), (int, float))}
 
     def save(self):
         if not self.state_path:
             return
         now = self.clock()
         self.you_at = {k: v for k, v in self.you_at.items() if now - v < REPEAT_YOU_S}
+        self.told = {k: v for k, v in self.told.items() if now - v["at"] < TOLD_KEEP_S}
         try:
             os.makedirs(os.path.dirname(str(self.state_path)), exist_ok=True)
             tmp = f"{self.state_path}.tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump({"staleDay": self.stale_day, "youAt": self.you_at}, fh)
+                json.dump({"staleDay": self.stale_day, "youAt": self.you_at, "told": self.told}, fh)
             os.replace(tmp, self.state_path)
         except OSError:
             pass
 
-    def _notice(self, kind, session, text, prompt_text):
+    def _notice(self, kind, session, text, prompt_text, fp=None):
         return {"id": f"ntc_{next(self.ids)}", "sessionId": session["id"] if session else None,
-                "kind": kind, "text": text, "_prompt": prompt_text}
+                "kind": kind, "text": text, "_prompt": prompt_text, "_fp": fp}
+
+    def _is_old_news(self, sid, fp, now, within=TOLD_KEEP_S):
+        """Whether the Chief was already sent this fingerprint for this session lately."""
+        last = self.told.get(sid)
+        return last is not None and last["fp"] == fp and now - last["at"] < within
 
     def observe(self, sessions):
         """Notices for sessions that moved into `you`, or from `active` to `wait`.
         The first call only records the states. A session that was reported as
-        waiting on Jay in the last 10 minutes is not reported so again."""
+        waiting on Jay in the last 10 minutes is not reported so again. Old news is
+        dropped here too: the same "waiting on Jay" reason the Chief was already told,
+        or a second "finished" within 15 minutes of the last one it was told."""
         states = {s["id"]: s["state"] for s in sessions}
         out = []
         now = self.clock()
@@ -106,17 +126,22 @@ class Notices:
                 if after == "you" and before not in (None, "you"):
                     if now - self.you_at.get(s["id"], float("-inf")) < REPEAT_YOU_S:
                         continue
+                    why = s.get("needsAction") or s.get("stateReason") or "it needs you"
+                    fp = "you:" + _norm(why)
+                    if self._is_old_news(s["id"], fp, now):
+                        continue
                     self.you_at[s["id"]] = now
                     changed = True
-                    why = s.get("needsAction") or s.get("stateReason") or "it needs you"
                     out.append(self._notice(
                         "you", s, clip(f"{s['title']} is waiting on you: {why}", 300),
-                        f"The state of {_ref(s)} changed to waiting on Jay."))
+                        f"The state of {_ref(s)} changed to waiting on Jay.", fp))
                 elif before == "active" and after == "wait":
+                    if self._is_old_news(s["id"], "done", now, DONE_REPEAT_S):
+                        continue
                     summary = s.get("summary")
                     out.append(self._notice(
                         "done", s, clip(f"{s['title']} finished." + (f" {summary}" if summary else ""), 300),
-                        f"{_ref(s)[0].upper()}{_ref(s)[1:]} finished its turn."))
+                        f"{_ref(s)[0].upper()}{_ref(s)[1:]} finished its turn.", "done"))
         self.prev = states
         if changed:
             self.save()
@@ -166,16 +191,28 @@ class Notices:
         if chief_busy:
             self.flush_at = now + BUSY_RETRY_S
             return None
-        parts = [n["_prompt"] for n in merge(self.pending)]
+        sent = merge(self.pending)
+        parts = [n["_prompt"] for n in sent]
         self.pending, self.flush_at = [], None
         self.last_prompt_at = now
-        body = " ".join(parts)
-        tail = ("Look it up with cos_sessions and tell Jay in one spoken sentence."
-                if len(parts) == 1
-                else "Look them up with cos_sessions and tell Jay the most urgent one in one spoken sentence, "
-                     "then say how many others changed.")
-        tail += " If nothing in it needs Jay or it is no longer true, answer with [[quiet]] alone."
-        return f"[Notice, not from Jay] {body} {tail}"
+        for n in sent:
+            if n.get("sessionId") and n.get("_fp"):
+                self.told[n["sessionId"]] = {"fp": n["_fp"], "at": now}
+        self.save()
+        return f"[Notice, not from Jay] {' '.join(parts)} {QUIET_TAIL}"
+
+
+QUIET_TAIL = (
+    "Look it up with cos_sessions now, because this notice may already be out of date. "
+    "Answer with [[quiet]] alone unless Jay must decide or do something, or a result he asked for "
+    "has landed. Still working, still waiting on CI, finished with nothing for Jay, and anything you "
+    "already told him are all [[quiet]]. If it is news, tell him the most urgent thing in one spoken "
+    "sentence and say how many others changed.")
+
+
+def _norm(text):
+    """A reason as a fingerprint: case, spacing and end punctuation do not make news."""
+    return " ".join(str(text or "").lower().split()).rstrip(".!? ")
 
 
 def still_true(notice, current):
