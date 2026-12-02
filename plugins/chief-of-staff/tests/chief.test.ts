@@ -2145,3 +2145,103 @@ test('a pane request the prompt box cannot take is sent to the Chief, but never 
   expect(fake.toasts.some(t => /Type your reply/.test(t))).toBe(true)
   await ui.unmount()
 })
+
+// ------------------------------------------------------- team lead mode ---
+
+// A notice turn: what the server sends when a session changes. Jay did not start it.
+async function noticeTurn($: Engine, fake: ReturnType<typeof fakeEngine>, clock: { advance: (ms: number) => Promise<void> }, turnId: string) {
+  fake.inbox.push({ id: `n_${turnId}`, type: 'prompt', text: '[Notice, not from Jay] Plan PRO-921 is waiting on Jay.', from: 'notice' })
+  await settle(clock)
+  await $.turn.start({ text: '', turnId })
+}
+
+const leadSends = (fake: ReturnType<typeof fakeEngine>) =>
+  fake.mcp.filter(c => c.tool === 'send_message').map(c => ({ id: c.args.session_id, text: String(c.args.message) }))
+
+test('lead sends a fixed go-ahead from a notice turn, where every other action is refused', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  await becomeChief($, clock)
+  await chiefTurn($)
+  await noticeTurn($, fake, clock, 't1')
+  expect(await act($, { action: 'reply', id: 'local_b', text: 'go ahead' })).toMatchObject({ outcome: 'refused', detail: NOT_JAY })
+  // Free text never rides along: only the template's words are sent.
+  const r = await act($, { action: 'lead', id: 'local_b', template: 'push_pr', text: 'and also delete the repo' })
+  expect(r).toMatchObject({ ok: true, outcome: 'done' })
+  const sent = leadSends(fake)
+  expect(sent.length).toBe(1)
+  expect(sent[0]!.id).toBe('local_b')
+  expect(sent[0]!.text).toContain('Push your feature branch and open a pull request')
+  expect(sent[0]!.text).toContain('do not merge')
+  expect(sent[0]!.text.includes('delete')).toBe(false)
+  expect(fake.modLog()).toContain('act: lead local_b push_pr done')
+})
+
+test('lead refuses an unknown template, the Chief itself, and a second message within 10 minutes', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  await becomeChief($, clock)
+  await jay($, 'lead them', 't1')
+  expect((await act($, { action: 'lead', id: 'local_b', template: 'merge' })).outcome).toBe('refused')
+  expect((await act($, { action: 'lead', id: LOCAL, template: 'push_pr' })).outcome).toBe('refused')
+  expect((await act($, { action: 'lead', id: 'local_b', template: 'push_pr' })).outcome).toBe('done')
+  const again = await act($, { action: 'lead', id: 'local_b', template: 'push_pr' })
+  expect(again.outcome).toBe('refused')
+  expect(again.detail).toContain('at most one every 10 minutes')
+  expect(leadSends(fake).length).toBe(1)
+})
+
+test('lead checks the PR first: push_pr refuses a session with an open PR, fix_ci names the failing check', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.prStatus['local_a'] = { ...PR_1216, monitor: { auto_fix: false } }
+  await becomeChief($, clock)
+  await jay($, 'lead them', 't1')
+  expect(await act($, { action: 'lead', id: 'local_a', template: 'push_pr' }))
+    .toMatchObject({ outcome: 'refused', detail: 'That session already has pull request #1216.' })
+  expect((await act($, { action: 'lead', id: 'local_a', template: 'update_branch' })).outcome).toBe('refused')
+  expect((await act($, { action: 'lead', id: 'local_a', template: 'fix_ci' })).outcome).toBe('done')
+  expect(leadSends(fake)[0]!.text).toContain('CI failed on your pull request #1216: e2e chromium.')
+})
+
+test('after 2 CI fix rounds on one PR, the third failure goes to Jay with the check name', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.prStatus['local_a'] = PR_1216
+  await becomeChief($, clock)
+  await jay($, 'lead them', 't1')
+  expect((await act($, { action: 'lead', id: 'local_a', template: 'fix_ci' })).outcome).toBe('done')
+  await clock.advance(600_000)
+  expect((await act($, { action: 'lead', id: 'local_a', template: 'fix_ci' })).outcome).toBe('done')
+  await clock.advance(600_000)
+  const third = await act($, { action: 'lead', id: 'local_a', template: 'fix_ci' })
+  expect(third.outcome).toBe('refused')
+  expect(third.needsJay).toContain('e2e chromium still fails on #1216')
+  expect(leadSends(fake).length).toBe(2)
+})
+
+test('lead mode is off with chief_autonomy relay', { options: { chief_autonomy: 'relay' } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  await becomeChief($, clock)
+  await jay($, 'lead them', 't1')
+  const r = await act($, { action: 'lead', id: 'local_b', template: 'push_pr' })
+  expect(r.outcome).toBe('refused')
+  expect(r.detail).toContain('relay')
+  expect(leadSends(fake)).toEqual([])
+})
+
+test('lead to a terminal session follows Jay\'s settings: an ask refuses, since nobody is asked', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.verdict = tool => (tool === 'SendMessage' ? 'ask' : 'allow')
+  await becomeChief($, clock)
+  await jay($, 'lead them', 't1')
+  const r = await act($, { action: 'lead', id: 'cli_t1', template: 'push_pr' })
+  expect(r.outcome).toBe('refused')
+  expect(r.needsJay).toContain('Tell Jay')
+  expect(fake.sends).toEqual([])
+  fake.state.verdict = () => 'allow'
+  expect((await act($, { action: 'lead', id: 'cli_t1', template: 'push_pr' })).outcome).toBe('done')
+  expect(fake.sends.length).toBe(1)
+})

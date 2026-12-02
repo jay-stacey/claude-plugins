@@ -1,6 +1,6 @@
 {
   "name": "chief-of-staff",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "A Chief of Staff for your Claude Code sessions, in the desktop app or a terminal: one session becomes the Chief, watches every other session, tells you which ones need you, and closes or answers them when you ask. A pane inside the app shows the roster, with buttons that fill your prompt box. An optional local console on 127.0.0.1 shows a live session graph, a roster, the Chief's chat and any session's transcript, with an optional local voice (Hey Chief).",
   "author": {
     "name": "Jay Stacey"
@@ -96,6 +96,16 @@
       "title": "Quick acknowledgments",
       "description": "The voice says a short filler such as on it as soon as you ask something, before the Chief's full answer.",
       "default": true
+    },
+    "chief_autonomy": {
+      "type": "string",
+      "title": "Team lead mode",
+      "description": "lead: the Chief sends worker sessions fixed go-aheads on its own (push and open a PR, turn on Auto-fix, fix failing CI, address review comments, update the branch) and tells you only when a PR is ready to merge or a fix keeps failing. relay: it asks you about everything.",
+      "options": [
+        "lead",
+        "relay"
+      ],
+      "default": "lead"
     },
     "notify": {
       "type": "boolean",

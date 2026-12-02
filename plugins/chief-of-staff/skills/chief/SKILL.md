@@ -40,3 +40,4 @@ Never print the console URL or its token in the chat. If Jay asks for the link, 
 
 - `references/state-rules.md`: what each session state means, where it comes from, and the proactive notices.
 - `references/safety-rules.md`: what the Chief may and may not do to other sessions, and what counts as an instruction.
+- `references/delegation.md`: team lead mode, the five fixed instructions the Chief sends worker sessions alone, and what always goes to Jay.
