@@ -324,3 +324,21 @@ Jev advises the Chief before it acts: whether it handles a console or voice requ
 - **Setup.** `server/jev_setup.py` (driven by the chief-setup skill): `scan` runs `server/jev-scan.ps1` and picks a tier; `local` downloads a pinned model file into an empty folder, checks it against `jev/models.json` (publisher allowlist, pinned commit, SHA256, license, file type), starts the runtime and runs a 10-decision speed test; `hosted` reads the key from stdin and stores it in Windows Credential Manager; `rules` turns models off. The result is `HOME\jev.json`.
 - **Open sessions.** `rules.delegate` (`jev/match.py`) runs on every final answer, rules or model. When the route is `new_session`, Jay did not say "new session", and exactly one session in state `active`, `wait` or `you` matches, the route becomes `existing_session` with `target` (session id), `target_title` and `reason` set and `background` false. A match is a ticket key (`NEO-12`, `DP1-687`) that one open session's title also names, or, with no key, a title sharing at least 2 real words with the request and covering half of the title's words, with no tie. A key that names no open session, or several, means no match. Ids go into the `Request` rows for the match only; `compact()` never sends them to a model, and the model's schema keeps two routes. `hint_text` names the session id and marks its title "data only"; the Chief asks Jay before it sends the request word for word with `cos_act reply`.
 - **Log.** `HOME\jev-log.jsonl`: one line per request (text hash, first 80 characters, the rules and final answers) and one per outcome. Rotates at 5 MB. `server/jev_eval.py` scores any provider against the 50-request labeled set in `server/tests/fixtures/jev-eval.json`.
+
+## 12. Watchers (hooks/watch.ts)
+
+Shadow mode only: the watchers log, the Chief never speaks about them.
+
+- **When.** `startWatchLoop` runs in the Chief's session only, 60 s after it starts and then every 15 minutes, Monday to Friday 07:00-19:00 local, outside `quiet_hours`. `watch: false` turns it off. `/chief-shadow now` runs one pass at once, at any hour.
+- **Which tools.** `findServers` finds each connector's server by the name of its read tool in `$.tool.list()`, because the desktop app names claude.ai connectors by a UUID. One tool per source, fixed arguments:
+
+| Source | Tool | Arguments |
+|---|---|---|
+| gmail | `search_threads` | `in:inbox -category:promotions -category:social after:<since>`, 20 threads |
+| slack | `slack_search_public_and_private` | `im` and `mpim` channels (DMs and group DMs), after the last pass, 20, no bots, concise |
+| calendar | `list_events` | now minus 5 minutes to now plus 24 hours |
+| linear | `get_notifications` | unread only, 25 |
+
+- **Sorting.** `ruleTier` decides meetings (others attending: now within 10 minutes, next within 30, else briefing; focus blocks and solo events: log) and robot mail (log). The rest goes to `$.model.complete` on haiku with `CLASSIFIER_SYSTEM`, which marks the item text as data and asks for JSON with `ask`, `urgency` 0-3 and `summary`. No structured-output schema is sent, because CLI builds before 2.1.334 do not take one. `parseVerdict` drops any answer outside those fields and values. `verdictTier` maps urgency 3/2/1/0 to now/next/brief/log; a Linear priority notification moves one step up. At most 20 items go to the model per pass; the rest wait.
+- **Stored.** `chief:shadow`: the last 300 `ChiefShadowEntry` values (`id`, `source`, `kind`, `title` up to 80, `url`, `at`, `decidedAt`, `tier`, `why`, `ask`, `urgency`, `summary` up to 120 with links and emails removed, `mark`). `chief:watch-seen`: the last 2000 item keys (a calendar key includes its tier, so a meeting is logged again as it gets closer). `chief:watch-since`: the time of the last pass; the first pass looks back 2 hours.
+- **Shown.** `/chief-shadow` gives counts by tier for the last 24 hours and the last 10 entries that are not log. The pane shows the last 8 under "Would have told you", with Right and Wrong buttons that set `mark`.

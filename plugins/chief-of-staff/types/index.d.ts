@@ -36,10 +36,33 @@ export type ChiefPaneView = {
   speak: boolean | null
 }
 
+// The watchers' tiers and asks (plan Part 2, section 4.3), and one shadow-mode decision:
+// what the Chief would have done with an item it read. Never the item's body.
+export type ChiefTier = 'now' | 'next' | 'brief' | 'log'
+export type ChiefAsk = 'reply' | 'review' | 'decide' | 'read' | 'none'
+export type ChiefShadowEntry = {
+  id: string
+  source: 'gmail' | 'slack' | 'calendar' | 'linear'
+  kind: string
+  title: string
+  url: string | null
+  at: number
+  decidedAt: number
+  tier: ChiefTier
+  why: string
+  ask: ChiefAsk
+  urgency: number
+  summary: string
+  // Jay's mark in the pane: was this tier right?
+  mark: 'right' | 'wrong' | null
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'chief-of-staff': {
       pane: Shaped<ChiefPaneView | null>
+      // The watchers' shadow log, newest first, as the pane draws it.
+      shadow: ChiefShadowEntry[]
       // Whether the pane shows its stale sessions.
       showStale: boolean
     }

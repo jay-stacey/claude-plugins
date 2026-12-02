@@ -3,9 +3,15 @@ import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 
 import type {
   ActionOutcomeKind, ActionVerb, ChiefCaps, ChiefConfirm, ChiefHost, ChiefInboxItem, ChiefPaneRow, ChiefPaneView,
-  ChiefServerInfo, ChiefSession, ChiefSessionActions, ChiefSessionKind,
+  ChiefServerInfo, ChiefSession, ChiefSessionActions, ChiefSessionKind, ChiefShadowEntry,
 } from '../types'
 import { EMBER, graphSvg, LOOK, LOOK_BLOCKER, SCENE, STATE_HEX } from './look'
+import {
+  CLASSIFIER_SYSTEM, MAX_CLASSIFY, SHADOW_KEEP, WATCH_GAP_MS, WATCH_TOOLS, classifierPrompt, counts,
+  findServers, gmailQuery, inQuietHours, isWorkHours, localIso, parseCalendar, parseGmail, parseLinear, parseSlack,
+  parseVerdict, ruleTier, shadowEntry, verdictTier,
+} from './watch'
+import type { Verdict, WatchItem, WatchSource } from './watch'
 
 // The Chief of Staff mod (docs/contracts.md section 6). It loads in every
 // session and does its work only in the Chief's: the session where /chief ran.
@@ -422,6 +428,16 @@ export const register: Register = (on, opts) => {
     return { text: speak ? 'Quiet mode off. The Chief speaks its replies again.' : 'Quiet mode on. Replies show as text and are not spoken.' }
   })
 
+  on('command.run', { command: SHADOW_COMMAND }, async ($, e) => {
+    if (!isChief) return { text: 'This session is not the Chief of Staff. Type /chief here first.' }
+    const arg = String(e.args ?? '').trim().toLowerCase()
+    if (arg === 'now') {
+      const summary = await watchOnce($, true)
+      return { text: `Checked now. ${summary}` }
+    }
+    return { text: await shadowReport($) }
+  })
+
   on('command.run', { command: PANE_COMMAND }, async $ => {
     if (!isChief) return { text: 'This session is not the Chief of Staff. Type /chief here first.' }
     await openPane($)
@@ -559,6 +575,7 @@ export const register: Register = (on, opts) => {
         {view.note !== '' && <Text size="footnote" color={STATE_HEX.active} wrap="wrap">{view.note}</Text>}
         {!view.ok && <Text size="footnote" color={STATE_HEX.you} wrap="wrap">{view.error}</Text>}
         {view.ok && view.rows.length === 0 && <Text color={EMBER.muted}>No other sessions to show.</Text>}
+        {shadowSection($, e, await read($, shadowView))}
         {section('you', 'Needs you')}
         {section('active', 'Working')}
         {section('wait', 'Waiting')}
@@ -2156,6 +2173,15 @@ const PANE_MAX_ROWS = 40
 // Any line of a reply that is a confirm line, as CONFIRM_LINE reads one line.
 const CONFIRM_ANY = /^\s*\[\[\s*confirm\s*:[^\]]*\]\]\s*$/im
 let paneGen = 0
+let watchGen = 0
+let shadowAdded = false
+const SHADOW_COMMAND = 'chief-shadow'
+const SHADOW_STORE = 'chief:shadow'
+const SEEN_STORE = 'chief:watch-seen'
+const SINCE_STORE = 'chief:watch-since'
+const SEEN_KEEP = 2000
+const FIRST_LOOK_MS = 2 * 3600_000
+const shadowView = atom({ plugin: 'chief-of-staff', key: 'shadow' } as const, [] as ChiefShadowEntry[])
 let commandAdded = false
 let quietAdded = false
 
@@ -2189,6 +2215,14 @@ async function openPane($: EngineInterface): Promise<void> {
       log($, `/${PANE_COMMAND}: ${String(err)}`)
     }
   }
+  if (!shadowAdded) {
+    try {
+      await $.command.register({ name: SHADOW_COMMAND, description: 'Shadow mode: what the Chief would have told you from mail, Slack, calendar and Linear (now: check now)' })
+      shadowAdded = true
+    } catch (err) {
+      log($, `/${SHADOW_COMMAND}: ${String(err)}`)
+    }
+  }
   if (!quietAdded) {
     try {
       await $.command.register({ name: QUIET_COMMAND, description: 'Quiet mode: stop or start speaking the Chief replies (on, off, or toggle)' })
@@ -2205,6 +2239,202 @@ async function openPane($: EngineInterface): Promise<void> {
   }
   // The roster refreshes even when the pane could not open: the row above the prompt reads it.
   startPaneLoop($)
+  startWatchLoop($)
+}
+
+// ------------------------------------------------- watchers, shadow mode ---
+// Plan Part 2, phase J1. Every 15 minutes in work hours, outside quiet hours, the Chief's
+// mod reads Gmail, Slack DMs, the next 24 hours of the calendar and the Linear inbox with
+// one read-only tool each (watch.ts WATCH_TOOLS), sorts each new item into a tier with rules
+// and a small model that has no tools, and writes the decision to the shadow log. In shadow
+// mode nothing is spoken, sent or prompted: Jay reviews the log in the pane or /chief-shadow.
+function startWatchLoop($: EngineInterface): void {
+  if (options.watch === false) return
+  watchGen += 1
+  const gen = watchGen
+  void loadShadow($)
+  const tick = async (): Promise<void> => {
+    if (gen !== watchGen || !isChief) return
+    try {
+      await watchOnce($, false)
+    } catch (err) {
+      log($, `watch: ${String(err)}`)
+    }
+    $.clock.after(WATCH_GAP_MS, () => void tick())
+  }
+  $.clock.after(60_000, () => void tick())
+}
+
+async function loadShadow($: EngineInterface): Promise<ChiefShadowEntry[]> {
+  const saved = await $.store.get(SHADOW_STORE).catch(() => undefined)
+  const list = Array.isArray(saved) ? (saved as ChiefShadowEntry[]) : []
+  await update($, shadowView, () => list)
+  return list
+}
+
+// One pass of every watcher. `force` skips the work-hours and quiet-hours check (/chief-shadow now).
+async function watchOnce($: EngineInterface, force: boolean): Promise<string> {
+  const at = await now($)
+  if (!force && (!isWorkHours(at) || inQuietHours(options.quiet_hours, at))) return 'Outside work hours.'
+  const tools = await $.tool.list()
+  const servers = findServers(tools.filter(t => t.mcp).map(t => t.name))
+  const savedSince = await $.store.get(SINCE_STORE).catch(() => undefined)
+  const since = typeof savedSince === 'number' ? savedSince : at - FIRST_LOOK_MS
+  const seenSaved = await $.store.get(SEEN_STORE).catch(() => undefined)
+  const seen = new Set<string>(Array.isArray(seenSaved) ? (seenSaved as string[]) : [])
+  const read: WatchItem[] = []
+  const missing: string[] = []
+  for (const source of Object.keys(WATCH_TOOLS) as WatchSource[]) {
+    const server = servers[source]
+    if (server === undefined) {
+      missing.push(source)
+      continue
+    }
+    try {
+      read.push(...(await readSource($, source, server, since, at)))
+    } catch (err) {
+      log($, `watch ${source}: ${cleanLine(String(err), 160)}`)
+    }
+  }
+  const fresh: { item: WatchItem; key: string }[] = []
+  for (const item of read) {
+    // A calendar item is judged again as its start nears, once per tier it reaches.
+    const rule = ruleTier(item, at)
+    const key = item.source === 'calendar' ? `${item.id}:${rule?.tier ?? 'log'}` : item.id
+    if (seen.has(key)) continue
+    if (item.source !== 'calendar' && item.at !== 0 && item.at < since - 60_000) continue
+    fresh.push({ item, key })
+  }
+  const entries: ChiefShadowEntry[] = []
+  let classified = 0
+  for (const { item, key } of fresh) {
+    const rule = ruleTier(item, at)
+    let verdict: Verdict | null = null
+    let decided = rule
+    if (decided === null) {
+      if (classified < MAX_CLASSIFY) {
+        classified += 1
+        verdict = await classify($, item)
+      }
+      decided = verdict === null ? { tier: 'log', why: 'Not sorted: the model gave no answer.' } : verdictTier(item, verdict)
+    }
+    seen.add(key)
+    if (item.source === 'calendar' && decided.tier === 'log') continue
+    entries.push(shadowEntry(item, decided, verdict, at))
+  }
+  const old = await loadShadow($)
+  const merged = [...entries.sort((a, b) => b.at - a.at), ...old].slice(0, SHADOW_KEEP)
+  await $.store.set(SHADOW_STORE, merged)
+  await $.store.set(SEEN_STORE, [...seen].slice(-SEEN_KEEP))
+  await $.store.set(SINCE_STORE, at)
+  await update($, shadowView, () => merged)
+  const c = counts(entries)
+  const line = `${entries.length} new: ${c.now} now, ${c.next} next break, ${c.brief} briefing, ${c.log} log.` +
+    (missing.length > 0 ? ` Not connected: ${missing.join(', ')}.` : '')
+  log($, `watch: ${line}`)
+  return line
+}
+
+// One read-only call. The arguments are fixed here; nothing from an item reaches them.
+async function readSource($: EngineInterface, source: WatchSource, server: string, since: number, at: number): Promise<WatchItem[]> {
+  const call = async (args: Record<string, unknown>): Promise<string> => {
+    const r = await $.mcp.call(server, WATCH_TOOLS[source], args)
+    if (r.isError) throw new Error(textOf(r.content) || 'the tool failed')
+    return textOf(r.content)
+  }
+  if (source === 'gmail') {
+    return parseGmail(parseJson(await call({ query: gmailQuery(since), pageSize: 20, view: 'THREAD_VIEW_SUMMARY' })))
+  }
+  if (source === 'slack') {
+    return parseSlack(await call({
+      channel_types: 'im,mpim', after: String(Math.floor(since / 1000)), limit: 20, response_format: 'concise',
+      include_bots: false, sort: 'timestamp', natural_language_query: '', filters: '',
+    }))
+  }
+  if (source === 'calendar') {
+    return parseCalendar(parseJson(await call({
+      startTime: localIso(at - 5 * 60_000), endTime: localIso(at + 24 * 3600_000), orderBy: 'startTime', pageSize: 20,
+    })), null)
+  }
+  return parseLinear(parseJson(await call({ unreadOnly: true, limit: 25 })))
+}
+
+// The quarantined classifier: a small model with no tools, a cached fixed prompt, and an
+// answer held to fixed fields. The item text is marked as data in the system prompt.
+async function classify($: EngineInterface, item: WatchItem): Promise<Verdict | null> {
+  try {
+    const r = await $.model.complete({
+      model: 'haiku',
+      system: [{ text: CLASSIFIER_SYSTEM, cache: true }],
+      prompt: classifierPrompt(item),
+      maxTokens: 200,
+      timeoutMs: 15_000,
+    })
+    if (!r.isAnswered) {
+      log($, `classify ${item.source}: ${cleanLine(String((r as { reason?: unknown }).reason ?? ''), 120)}`)
+      return null
+    }
+    return parseVerdict(String((r as { text?: unknown }).text ?? ''))
+  } catch (err) {
+    log($, `classify ${item.source}: ${cleanLine(String(err), 120)}`)
+    return null
+  }
+}
+
+const TIER_LABEL: Record<string, string> = { now: 'Now', next: 'Next break', brief: 'Briefing', log: 'Log' }
+
+async function shadowReport($: EngineInterface): Promise<string> {
+  const list = await loadShadow($)
+  if (list.length === 0) return 'Shadow mode has nothing yet. It checks every 15 minutes in work hours. Type /chief-shadow now to check now.'
+  const at = await now($)
+  const today = list.filter(x => at - x.decidedAt < 24 * 3600_000)
+  const c = counts(today)
+  const marked = list.filter(x => x.mark !== null).length
+  const lines = list.filter(x => x.tier !== 'log').slice(0, 10).map(x =>
+    `- ${TIER_LABEL[x.tier]}: ${x.source}, ${x.title}${x.summary !== '' ? ` (${x.summary})` : ''}. ${x.why}`)
+  return [
+    `Last 24 hours: ${c.now} would have interrupted you now, ${c.next} at your next break, ${c.brief} in a briefing, ${c.log} only logged.`,
+    `${marked} of ${list.length} marked. Mark each one Right or Wrong in the pane.`,
+    ...lines,
+  ].join('\n')
+}
+
+async function markShadow($: EngineInterface, id: string, mark: 'right' | 'wrong'): Promise<void> {
+  const list = await loadShadow($)
+  const next = list.map(x => (x.id === id ? { ...x, mark: x.mark === mark ? null : mark } : x))
+  await $.store.set(SHADOW_STORE, next)
+  await update($, shadowView, () => next)
+}
+
+// The pane's shadow section: what the Chief would have told Jay, newest first, with marks.
+function shadowSection($: EngineInterface, e: Parameters<EngineInterface['ui']['resolve']>[0], list: readonly ChiefShadowEntry[]) {
+  if (options.watch === false) return null
+  const { Box, Text, Button } = $.ui.resolve(e)
+  const shown = list.filter(x => x.tier !== 'log').slice(0, 8)
+  const logged = list.filter(x => x.tier === 'log').length
+  return (
+    <Box key="shadow" flexDirection="column" gap="xs" marginTop="sm">
+      <Text size="caption" bold color={EMBER.accent}>{`WOULD HAVE TOLD YOU (SHADOW)  ${shown.length}`}</Text>
+      {shown.length === 0 && (
+        <Text size="footnote" color={EMBER.muted} wrap="wrap">Nothing yet. The Chief reads mail, Slack, calendar and Linear every 15 minutes in work hours.</Text>
+      )}
+      {shown.map(x => (
+        <Box key={`sh-${x.id}`} flexDirection="column" borderStyle="round" borderColor={EMBER.line} paddingX="xs">
+          <Text size="footnote" bold color={x.tier === 'now' ? STATE_HEX.you : EMBER.fg} wrap="wrap">
+            {`${TIER_LABEL[x.tier]} · ${x.source} · ${x.title}`}
+          </Text>
+          <Text size="footnote" color={EMBER.muted} wrap="wrap">{x.summary !== '' ? `${x.summary} ${x.why}` : x.why}</Text>
+          <Box gap="xs">
+            <Button key={`right-${x.id}`} label={x.mark === 'right' ? 'Right ✓' : 'Right'} variant="secondary"
+              onPress={() => markShadow($, x.id, 'right')} />
+            <Button key={`wrong-${x.id}`} label={x.mark === 'wrong' ? 'Wrong ✓' : 'Wrong'} variant="secondary"
+              onPress={() => markShadow($, x.id, 'wrong')} />
+          </Box>
+        </Box>
+      ))}
+      {logged > 0 && <Text size="footnote" color={EMBER.faint}>{`${logged} more only logged. /chief-shadow lists them.`}</Text>}
+    </Box>
+  )
 }
 
 function startPaneLoop($: EngineInterface): void {
