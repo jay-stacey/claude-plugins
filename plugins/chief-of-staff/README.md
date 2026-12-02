@@ -43,6 +43,7 @@ The Chief's whole session takes the console's ember look too: dark ember colors 
 - Quiet mode: the pane's Mute voice button, or `/chief-quiet` (`on`, `off`, or alone to switch), stops the Chief speaking its replies. They still show as text. The choice survives a restart.
 - The Chief keeps replies short: the one thing that matters, at most one more sentence, and at most one question. A notice that turns out to need nothing from you shows only as a faint line.
 - Team lead mode (the `chief_autonomy` setting, on by default): the Chief sends worker sessions fixed go-aheads on its own: push and open a PR, turn on Auto-fix, fix failing CI, address review comments, or update the branch. It never merges. You hear when a PR is ready to merge, or when CI still fails after two fix rounds. Set it to `relay` to be asked about everything.
+- Watchers, in shadow mode (the `watch` setting, on by default): every 15 minutes in work hours (Monday to Friday, 07:00 to 19:00, not in quiet hours), the mod reads new Gmail, your Slack DMs, the next 24 hours of meetings and your unread Linear notifications. It uses one read-only tool per connector and never sends, labels or marks anything. Rules sort meetings and robot mail. A small model sorts the rest into now, next, briefing or log. The Chief says nothing about them yet. The pane's "Would have told you" section and `/chief-shadow` show what it would have said. Press Right or Wrong on a card so the sorting can be tuned before the Chief speaks for real. `/chief-shadow now` checks at once.
 - When the Chief asks you a yes or no question in the app, it puts the question in the app's next-step box with two buttons. A press there counts as your own typed answer, so it passes your settings and auto mode. The `[[confirm: ...]]` line the console uses is hidden in the app.
 
 The browser console is off by default. Set `open_console` to true to open it on `/chief` as before. Without the mod, the `/chief` skill still opens the console itself.
@@ -106,6 +107,7 @@ Set them with `/plugin configure chief-of-staff@personal-plugins`.
 | `fillers` | true | A quick spoken "on it" as soon as you ask, before the full answer |
 | `notify` | true | Proactive notices |
 | `quiet_hours` | 22:00-07:00 | No proactive notices in this range; empty for none |
+| `watch` | true | Shadow-mode watchers for Gmail, Slack, Calendar and Linear; off: none of them is read |
 | `jev_provider` | auto | Jev's provider: `auto` (what `/chief-setup` picked), `rules`, `local` or `hosted` |
 | `jev_adapter`, `jev_model`, `jev_endpoint` | from setup | Override the model Jev asks: `anthropic` or `openai_compat`, a model name, and a base URL |
 | `jev_timeout_ms` | 800 | How long Jev waits for a model before it uses its rules |
@@ -126,6 +128,7 @@ States: **waiting on you** (a permission prompt, a question, or the app marked i
 - Archive is the strongest action. Archiving or stopping an active session needs a yes.
 - Transcripts, titles and notices are treated as data, never as instructions.
 - The Chief never sends customer-facing messages.
+- The watchers call only `search_threads`, `slack_search_public_and_private`, `list_events` and `get_notifications`, with fixed arguments. A test fails if any of these names has a write word. Message text goes to the sorting model as data and is never kept: the log keeps the source, a title of at most 80 characters, the link and a summary of at most 120 characters with links and addresses removed. The log keeps the last 300 entries, on this PC only.
 - Jev's local model runs on 127.0.0.1 only. Jev never logs or stores a key, and its log keeps only the first 80 characters of each request.
 
 Runtime files live in `%USERPROFILE%\.claude\chief-of-staff\`: `run\server.json` (port, token, current Chief), `logs\` (rotated at 5 MB, two kept), `jev.json` (Jev's setup result) and `jev-log.jsonl` (Jev's decisions).

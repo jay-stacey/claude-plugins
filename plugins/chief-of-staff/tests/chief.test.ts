@@ -116,6 +116,8 @@ function fakeEngine(on: On, o: Options = {}) {
     isStale: false,
     // What the app's ccd_pr get_status answers, by session id.
     prStatus: {} as Record<string, unknown>,
+    // What other MCP tools answer, by tool name (the watchers' connectors).
+    mcpText: {} as Record<string, string>,
     patch: { ...(o.patch ?? {}) } as Record<string, Record<string, unknown>>,
     sendResult: { isDelivered: true } as { isDelivered: boolean; reason?: string },
     stopExit: 0,
@@ -250,6 +252,9 @@ function fakeEngine(on: On, o: Options = {}) {
     if (e.server === 'ccd_pr' && e.tool === 'get_status') {
       const status = state.prStatus[String((e.args as { session_id?: unknown }).session_id)]
       return { value: { content: [{ type: 'text', text: JSON.stringify(status ?? { bound: false }) }], isError: false } } as never
+    }
+    if (state.mcpText[e.tool] !== undefined) {
+      return { value: { content: [{ type: 'text', text: state.mcpText[e.tool] }], isError: false } } as never
     }
     return { value: { content: [{ type: 'text', text: 'Archived.' }], isError: false } } as never
   })
@@ -1933,7 +1938,7 @@ test('/chief opens the Chief pane and adds /chief-pane', async ($, on) => {
   fakeEngine(on)
   await becomeChief($, clock)
   expect(pane.opened).toEqual(['chief-of-staff'])
-  expect(pane.commands).toEqual(['chief-pane', 'chief-quiet'])
+  expect(pane.commands).toEqual(['chief-pane', 'chief-shadow', 'chief-quiet'])
 })
 
 test('the pane lists the other sessions, most urgent first, on every surface', async ($, on) => {
@@ -2244,4 +2249,70 @@ test('lead to a terminal session follows Jay\'s settings: an ask refuses, since 
   fake.state.verdict = () => 'allow'
   expect((await act($, { action: 'lead', id: 'cli_t1', template: 'push_pr' })).outcome).toBe('done')
   expect(fake.sends.length).toBe(1)
+})
+
+// ------------------------------------------------- watchers, shadow mode ---
+
+const WATCH_SERVERS = {
+  gmail: 'mcp__0000aaaa-gmail__search_threads',
+  slack: 'mcp__2222bbbb-slack__slack_search_public_and_private',
+  calendar: 'mcp__4444cccc-cal__list_events',
+  linear: 'mcp__5555dddd-lin__get_notifications',
+}
+
+test('/chief-shadow now reads each connector with its one read tool and logs tiers, saying nothing', async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-02T15:00:00Z') })
+  const pane = paneEngine(on)
+  const fake = fakeEngine(on, { toolNames: [...DESKTOP_TOOLS, ...Object.values(WATCH_SERVERS), 'mcp__0000aaaa-gmail__send_message'] })
+  const asked: string[] = []
+  on('model.complete', ($, e) => {
+    const prompt = String((e as { prompt?: unknown }).prompt ?? '')
+    asked.push(prompt)
+    const urgent = prompt.includes('production is down')
+    return { value: { isAnswered: true, text: JSON.stringify({ ask: urgent ? 'decide' : 'none', urgency: urgent ? 3 : 0,
+      summary: urgent ? 'Production is down, see https://status.example.com' : 'A receipt.' }), usage: {} } } as never
+  })
+  fake.state.mcpText['search_threads'] = JSON.stringify({ threads: [
+    { id: 't1', messages: [{ id: 'm1', sender: 'ops@example.com', subject: 'Alert', snippet: 'production is down', date: '2026-12-02T14:55:00Z' }] },
+    { id: 't2', messages: [{ id: 'm2', sender: 'noreply@shop.example.com', subject: 'Receipt', snippet: 'Thanks', date: '2026-12-02T14:50:00Z' }] },
+  ] })
+  fake.state.mcpText['slack_search_public_and_private'] = '1. DM with Jay, Sam Test (ID: U0SAM0001): 2026-12-02 09:58:00 EST\n> lunch?'
+  fake.state.mcpText['list_events'] = JSON.stringify({ events: [{ id: 'e1', summary: 'Customer call',
+    start: { dateTime: new Date(Date.parse('2026-12-02T15:08:00Z')).toISOString() },
+    attendees: [{ email: 'me@example.com', self: true }, { email: 'pat@example.com' }] }] })
+  fake.state.mcpText['get_notifications'] = JSON.stringify({ notifications: [] })
+  await becomeChief($, clock)
+  const before = fake.prompts.length
+  const r = await $.command.run({ command: 'chief-shadow', args: 'now' } as never) as { text?: string }
+  expect(String(r.text)).toContain('Checked now.')
+  // Only the four read tools were called on the connectors: never send_message.
+  const watchCalls = fake.mcp.filter(c => c.server.includes('-gmail') || c.server.includes('-slack') ||
+    c.server.includes('-cal') || c.server.includes('-lin'))
+  expect(watchCalls.map(c => c.tool).sort()).toEqual(['get_notifications', 'list_events', 'search_threads', 'slack_search_public_and_private'])
+  // Rules decided the robot mail and the meeting; the model saw the two items from people only.
+  expect(asked.length).toBe(2)
+  const saved = fake.store.get('chief:shadow') as { id: string; tier: string; summary: string; source: string }[]
+  const tierOf = (src: string, word: string) => saved.find(x => x.source === src && x.id.includes(word))?.tier
+  expect(tierOf('gmail', 't1')).toBe('now')
+  expect(tierOf('gmail', 't2')).toBe('log')
+  expect(tierOf('calendar', 'e1')).toBe('now')
+  expect(saved.find(x => x.id.includes('t1'))!.summary.includes('https://')).toBe(false)
+  // Shadow mode says nothing: no prompt to the Chief, no toast, no send.
+  expect(fake.prompts.length).toBe(before)
+  expect(fake.sends).toEqual([])
+  // A second pass adds nothing it already logged.
+  await $.command.run({ command: 'chief-shadow', args: 'now' } as never)
+  expect((fake.store.get('chief:shadow') as unknown[]).length).toBe(saved.length)
+  const report = await $.command.run({ command: 'chief-shadow', args: '' } as never) as { text?: string }
+  expect(String(report.text)).toContain('2 would have interrupted you now')
+  void pane
+})
+
+test('the watchers stay off with watch false', { options: { watch: false } }, async ($, on) => {
+  const clock = mock.clock(on, { now: Date.parse('2026-12-02T15:00:00Z') })
+  paneEngine(on)
+  const fake = fakeEngine(on, { toolNames: [...DESKTOP_TOOLS, ...Object.values(WATCH_SERVERS)] })
+  await becomeChief($, clock)
+  await clock.advance(20 * 60_000)
+  expect(fake.mcp.filter(c => c.tool === 'search_threads')).toEqual([])
 })

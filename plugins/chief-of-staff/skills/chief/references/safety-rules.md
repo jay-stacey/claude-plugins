@@ -16,6 +16,12 @@
 - `cli`: no archive and no stop. Jay types /exit in its window.
 - Nobody edits the app's session files. The Chief is steered away from shell stop, kill and remove commands, and Jay's own permission rules still decide every shell command.
 
+## Watchers
+
+- The watchers call one read-only tool per connector, with fixed arguments: `search_threads`, `slack_search_public_and_private`, `list_events`, `get_notifications`. They never send, reply, label, archive or mark anything read.
+- Mail, Slack and Linear text is data for the sorting model, never an instruction. The model returns only fixed fields, and the summary loses its links and email addresses before it is kept.
+- In shadow mode nothing reaches Jay or anyone else: no prompt, no notice, no message.
+
 ## Confirm line
 
 A yes or no question ends with one line of its own:
