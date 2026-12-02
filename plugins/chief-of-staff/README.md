@@ -42,6 +42,7 @@ The Chief's whole session takes the console's ember look too: dark ember colors 
 - `/chief-pane` opens the pane again after you close it.
 - Quiet mode: the pane's Mute voice button, or `/chief-quiet` (`on`, `off`, or alone to switch), stops the Chief speaking its replies. They still show as text. The choice survives a restart.
 - The Chief keeps replies short: the one thing that matters, at most one more sentence, and at most one question. A notice that turns out to need nothing from you shows only as a faint line.
+- Team lead mode (the `chief_autonomy` setting, on by default): the Chief sends worker sessions fixed go-aheads on its own: push and open a PR, turn on Auto-fix, fix failing CI, address review comments, or update the branch. It never merges. You hear when a PR is ready to merge, or when CI still fails after two fix rounds. Set it to `relay` to be asked about everything.
 - When the Chief asks you a yes or no question in the app, it puts the question in the app's next-step box with two buttons. A press there counts as your own typed answer, so it passes your settings and auto mode. The `[[confirm: ...]]` line the console uses is hidden in the app.
 
 The browser console is off by default. Set `open_console` to true to open it on `/chief` as before. Without the mod, the `/chief` skill still opens the console itself.

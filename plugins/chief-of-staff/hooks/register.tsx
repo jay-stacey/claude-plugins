@@ -26,6 +26,11 @@ const PR_SERVER = 'ccd_pr'
 // A list answer reuses a PR read this young; a one-session answer always reads again.
 const PR_LIST_MAX_AGE_MS = 60_000
 const PR_CALL_TIMEOUT_MS = 4_000
+// Team lead mode: one lead message per session per 10 minutes, at most 2 CI fix rounds per PR.
+const LEAD_GAP_MS = 600_000
+const MAX_FIX_ROUNDS = 2
+const LEAD_TEMPLATES = ['push_pr', 'auto_fix', 'fix_ci', 'address_reviews', 'update_branch'] as const
+type LeadTemplate = typeof LEAD_TEMPLATES[number]
 const PERSONA_ID = 'chief-of-staff:persona'
 const POLL_WAIT_S = 25
 // A pause between long polls, so a server that answers at once never spins the loop.
@@ -130,6 +135,10 @@ const runningItems = new Set<string>()
 const recentStarts = new Map<string, number>()
 // The last PR status read per session id: when it was read, and the PR or null for none.
 const prCache = new Map<string, { at: number; pr: PrSummary | null }>()
+// Team lead mode (plan Part 1 step 4): when the Chief last sent each session a lead message,
+// and how many CI fix rounds it asked for on each pull request (`<id>#<pr>`).
+const leadSentAt = new Map<string, number>()
+const fixRounds = new Map<string, number>()
 // The console or voice prompt Jev advised on, until the Chief starts a session for it or
 // its turn ends: what the Chief really did goes to Jev's log. A prompt that arrives while
 // another turn runs may be scored on that turn; the log is a measure, not a control.
@@ -1287,8 +1296,9 @@ async function actForModel($: EngineInterface, input: Record<string, unknown>): 
   const id = typeof input.id === 'string' ? input.id.trim() : ''
   const reply = (o: ActionOutcome) => ({ ok: o.outcome === 'done', ...o })
   if (!isChief) return reply({ outcome: 'refused', detail: 'This session is not the Chief of Staff.' })
+  if (action === 'lead') return reply(await leadForModel($, id, input.template))
   if (!['archive', 'stop', 'reply', 'open', 'start'].includes(action)) {
-    return reply({ outcome: 'refused', detail: 'Use one of archive, stop, reply, open or start.' })
+    return reply({ outcome: 'refused', detail: 'Use one of archive, stop, reply, open, start or lead.' })
   }
   const verb = action as ActionVerb
   const distrust = trustRefusal()
@@ -1324,6 +1334,150 @@ async function actForModel($: EngineInterface, input: Record<string, unknown>): 
   return reply(o)
 }
 
+// ------------------------------------------------------- team lead mode ---
+// The Chief as the session lead (plan Part 1 step 4). It sends a worker session one of five
+// fixed instructions and nothing else: no words from a notice, a transcript or the model reach
+// the message, only the mod's own fresh PR data (number and failing check names). That is why
+// it may run in a notice turn and in a turn another session's message reached. Merging, and
+// anything outside the five, still goes to Jay. The chief_autonomy setting "relay" turns it off.
+async function leadForModel($: EngineInterface, id: string, rawTemplate: unknown): Promise<ActionOutcome> {
+  const template = typeof rawTemplate === 'string' ? rawTemplate : ''
+  const done = (o: ActionOutcome): ActionOutcome => {
+    logAct($, 'lead', id, template || '-', o.outcome, o.detail)
+    return o
+  }
+  if (options.chief_autonomy === 'relay') {
+    return done({ outcome: 'refused', detail: 'Lead mode is off (the chief_autonomy setting is relay). Tell Jay instead.' })
+  }
+  if (!(LEAD_TEMPLATES as readonly string[]).includes(template)) {
+    return done({ outcome: 'refused', detail: `Use a template: ${LEAD_TEMPLATES.join(', ')}.` })
+  }
+  if (id === '' || !SESSION_ID.test(id)) return done({ outcome: 'refused', detail: 'Use a session id from cos_sessions.' })
+  if (isOwnId(id)) return done({ outcome: 'refused', detail: 'The Chief does not lead its own session.' })
+  let s: ChiefSession
+  try {
+    const res = await api($, 'GET', `/api/sessions/${encodeURIComponent(id)}`)
+    if (res.status === 404) return done({ outcome: 'refused', detail: 'No open session has that id.' })
+    if (!res.ok || res.json === null) throw new Error(`the server answered ${res.status}`)
+    s = res.json as unknown as ChiefSession
+  } catch {
+    return done({ outcome: 'refused', detail: NOT_CHECKED })
+  }
+  if (s.isChief || (s.cliId !== null && s.cliId === myId)) {
+    return done({ outcome: 'refused', detail: 'The Chief does not lead its own session.' })
+  }
+  if (s.actions?.reply === 'no' || s.actions?.reply === 'app') {
+    return done({ outcome: 'refused', detail: s.actionNotes?.reply ?? 'That session cannot take a message now.' })
+  }
+  const at = await now($)
+  const last = leadSentAt.get(id)
+  if (last !== undefined && at - last < LEAD_GAP_MS) {
+    return done({
+      outcome: 'refused',
+      detail: `The Chief already sent that session a lead message ${ago(at - last)}. Give it time; at most one every 10 minutes.`,
+    })
+  }
+  const pr = hasPr(s) ? await prStatus($, id, 0, at) : null
+  const built = leadText(template as LeadTemplate, pr, fixRounds.get(`${id}#${pr?.number ?? '-'}`) ?? 0)
+  if ('refusal' in built) return done(built.refusal)
+  const sent = await deliverLead($, s, built.text)
+  if (sent.outcome === 'done') {
+    leadSentAt.set(id, at)
+    if (template === 'fix_ci' && pr !== null) {
+      const key = `${id}#${pr.number ?? '-'}`
+      fixRounds.set(key, (fixRounds.get(key) ?? 0) + 1)
+    }
+    sent.detail = `Sent: ${built.text}`
+  }
+  return done(sent)
+}
+
+// The one place a lead message's words come from. Each template checks the PR first, so the
+// Chief never sends an instruction its fresh data does not call for.
+export function leadText(
+  template: LeadTemplate,
+  pr: PrSummary | null,
+  roundsSoFar: number,
+): { text: string } | { refusal: ActionOutcome } {
+  const no = (detail: string, needsJay?: string) => ({ refusal: { outcome: 'refused' as const, detail, ...(needsJay ? { needsJay } : {}) } })
+  const head = 'From the Chief of staff, as Jay\'s session lead: '
+  const isOpen = pr !== null && (pr.state === null || pr.state.toLowerCase() === 'open')
+  if (template === 'push_pr') {
+    if (isOpen) return no(`That session already has pull request #${pr!.number}.`)
+    return { text: head + 'go ahead. Push your feature branch and open a pull request. Jay pre-approved this. ' +
+      'Never push to main, master or development, never force push, and do not merge.' }
+  }
+  if (!isOpen) return no('That session has no open pull request, or its status could not be read.')
+  const n = pr!.number ?? '?'
+  if (template === 'auto_fix') {
+    if (pr!.autoFix) return no(`Auto-fix is already on for #${n}.`)
+    return { text: head + `turn on Auto-fix for your pull request #${n} (ccd_pr set_monitor with auto_fix on), ` +
+      'so failing checks and review comments get fixed without waiting. Do not merge.' }
+  }
+  if (template === 'fix_ci') {
+    const failing = pr!.checks?.failing ?? 0
+    if (failing === 0) return no(`No check is failing on #${n} now.`)
+    const names = checkNames(pr!.checks?.failingNames ?? [])
+    if (roundsSoFar >= MAX_FIX_ROUNDS) {
+      return no(`CI still fails on #${n} (${names}) after ${MAX_FIX_ROUNDS} fix rounds.`,
+        `Tell Jay that ${names} still fails on #${n} after ${MAX_FIX_ROUNDS} fix rounds.`)
+    }
+    return { text: head + `CI failed on your pull request #${n}: ${names}. Find the cause, fix it, run the tests and ` +
+      'push. Do not merge.' }
+  }
+  if (template === 'address_reviews') {
+    if ((pr!.review ?? '').toUpperCase() !== 'CHANGES_REQUESTED') return no(`No changes are requested on #${n}.`)
+    return { text: head + `your pull request #${n} has changes requested. Address the review comments, push the ` +
+      'fixes and reply in each thread. Do not merge.' }
+  }
+  const state = (pr!.mergeState ?? '').toUpperCase()
+  const isBehind = state === 'BEHIND' || state === 'DIRTY' || (pr!.mergeable ?? '').toUpperCase() === 'CONFLICTING'
+  if (!isBehind) return no(`#${n} is not behind its base and has no conflicts.`)
+  return { text: head + `your pull request #${n} is behind its base or has conflicts. Update your branch from the ` +
+    'base, resolve any conflicts, run the tests and push. Never force push, and do not merge.' }
+}
+
+// Check names come from CI, not from Jay: only plain characters, at most 3, each short.
+function checkNames(names: readonly string[]): string {
+  const clean = names.map(x => x.replace(UNSAFE_TITLE, ' ').replace(/[^\w .:/@+-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60))
+    .filter(x => x !== '')
+  if (clean.length === 0) return 'a check'
+  const shown = clean.slice(0, 3).join(', ')
+  return clean.length > 3 ? `${shown} and ${clean.length - 3} more` : shown
+}
+
+// A desktop session through the app's send, else by CLI id. A terminal or background session
+// by CLI id, after Jay's settings: an ask there refuses, since nobody is asked in lead mode.
+async function deliverLead($: EngineInterface, s: ChiefSession, text: string): Promise<ActionOutcome> {
+  if (kindOf(s) === 'desktop' && host?.caps.desktopSessions === true) {
+    try {
+      const result = await $.mcp.call(SESSIONS_SERVER, 'send_message', { session_id: s.id, message: text })
+      if (!result.isError) return { outcome: 'done', detail: 'Sent.' }
+      log($, `lead send_message: ${cleanLine(textOf(result.content), 160)}`)
+    } catch (err) {
+      log($, `lead send_message was refused (${String(err)})`)
+    }
+  }
+  if (s.cliId === null || s.cliId === '') {
+    return { outcome: 'failed', detail: 'The app did not take the message.', needsJay: 'Tell Jay the lead message did not go.' }
+  }
+  try {
+    const v = await $.tool.check({ tool: 'SendMessage', input: { to: s.cliId, message: text } })
+    if (v?.decision === 'deny') return { outcome: 'refused', detail: SETTINGS_BLOCK }
+    if (v?.decision !== 'allow') {
+      return { outcome: 'refused', detail: 'Your settings ask before the Chief sends a message, so lead mode did not send it.',
+        needsJay: 'Tell Jay what you would have sent, and let him decide.' }
+    }
+  } catch {
+    return { outcome: 'refused', detail: SETTINGS_UNCHECKED }
+  }
+  const sent = await $.session.send({ to: { sessionId: s.cliId }, text }).catch((err: unknown) =>
+    ({ isDelivered: false as const, reason: String(err) }))
+  if (sent.isDelivered) return { outcome: 'done', detail: 'Sent.' }
+  log($, `lead session.send to ${s.id}: ${cleanLine(sent.reason, 160)}`)
+  return { outcome: 'failed', detail: 'That session did not take the message.' }
+}
+
 async function registerActTool($: EngineInterface, isActive: boolean): Promise<void> {
   await $.tool.register({
     name: ACT_TOOL,
@@ -1331,12 +1485,15 @@ async function registerActTool($: EngineInterface, isActive: boolean): Promise<v
       "Chief of Staff: act on one of Jay's sessions, with the Chief's guard. archive (desktop sessions), stop " +
       '(background sessions, ends the running turn, keeps the conversation), reply (send text to a session), open ' +
       '(open a desktop session in the Claude app) and start (a new background session in a folder, from a terminal ' +
-      'Chief). Ids come from cos_sessions. The result says done, refused, failed, needsConfirm or opened; ' +
-      'needsConfirm means ask Jay first, and needsJay says what he must do.',
+      'Chief). lead (team lead mode) sends a worker session one fixed instruction, chosen by template: push_pr, ' +
+      'auto_fix, fix_ci, address_reviews or update_branch; it checks the PR first, needs no yes from Jay, and runs ' +
+      'in a notice turn too. Ids come from cos_sessions. The result says done, refused, failed, needsConfirm or ' +
+      'opened; needsConfirm means ask Jay first, and needsJay says what he must do.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['archive', 'stop', 'reply', 'open', 'start'], description: 'What to do.' },
+        action: { type: 'string', enum: ['archive', 'stop', 'reply', 'open', 'start', 'lead'], description: 'What to do.' },
+        template: { type: 'string', enum: [...LEAD_TEMPLATES], description: 'The fixed instruction to send (lead only).' },
         id: { type: 'string', description: 'The session id (local_, cli_ or bg_) from cos_sessions. Required except for start.' },
         text: { type: 'string', description: "The reply's exact words, or the new session's task for start." },
         reason: { type: 'string', description: 'Why, in a few words (archive).' },
