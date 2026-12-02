@@ -127,6 +127,69 @@ class NoticeRules(unittest.TestCase):
         self.assertIsNone(self.due(n, 30, notify_on=False))
         self.assertEqual(n.pending, [])
 
+    def flip(self, n, sid, before, after, now, **kw):
+        """One state change for `sid`, queued and sent; returns the prompt text or None."""
+        n.clock = lambda: now
+        n.observe([s(sid, before, **kw)])
+        for x in n.observe([s(sid, after, **kw)]):
+            n.queue(x, now)
+        return self.due(n, now + 20, current={sid: after})
+
+    def test_the_same_waiting_reason_is_never_sent_twice(self):
+        n = Notices()
+        self.assertIsNotNone(self.flip(n, "a", "active", "you", 1000, needsAction="Pick a vendor"))
+        # An hour later it flickers back to waiting with the same question: old news.
+        n.prev = None
+        self.assertIsNone(self.flip(n, "a", "active", "you", 4600, needsAction="pick a vendor."))
+        self.assertEqual(n.pending, [])
+
+    def test_a_new_waiting_reason_is_news(self):
+        n = Notices()
+        self.flip(n, "a", "active", "you", 1000, needsAction="Pick a vendor")
+        n.prev = None
+        text = self.flip(n, "a", "active", "you", 1000 + 700, needsAction="Approve the push")
+        self.assertIn("changed to waiting on Jay", text)
+
+    def test_old_news_is_forgotten_after_six_hours(self):
+        n = Notices()
+        self.flip(n, "a", "active", "you", 1000, needsAction="Pick a vendor")
+        n.prev = None
+        self.assertIsNotNone(self.flip(n, "a", "active", "you", 1000 + 6 * 3600 + 60, needsAction="Pick a vendor"))
+
+    def test_finished_at_most_once_per_fifteen_minutes(self):
+        n = Notices()
+        self.assertIsNotNone(self.flip(n, "a", "active", "wait", 1000))
+        n.prev = None
+        self.assertIsNone(self.flip(n, "a", "active", "wait", 1000 + MIN_GAP_S + 60))
+        n.prev = None
+        self.assertIsNotNone(self.flip(n, "a", "active", "wait", 1000 + 901 + MIN_GAP_S))
+
+    def test_a_notice_dropped_before_sending_is_not_remembered(self):
+        n = Notices(clock=lambda: 1000)
+        n.observe([s("a", "active")])
+        for x in n.observe([s("a", "you", needsAction="Pick a vendor")]):
+            n.queue(x, 1000)
+        self.assertIsNone(self.due(n, 1020, current={"a": "active"}))     # it went back to work
+        self.assertEqual(n.told, {})
+        n.prev = None
+        self.assertIsNotNone(self.flip(n, "a", "active", "you", 1700, needsAction="Pick a vendor"))
+
+    def test_told_survives_a_restart(self):
+        with Sandbox() as box:
+            path = box.dir / "notices.json"
+            n = Notices(path, clock=lambda: 1000)
+            self.flip(n, "a", "active", "you", 1000, needsAction="Pick a vendor")
+            again = Notices(path, clock=lambda: 2000)
+            self.assertIn("a", again.told)
+            self.assertIsNone(self.flip(again, "a", "active", "you", 2000, needsAction="Pick a vendor"))
+
+    def test_the_prompt_makes_quiet_the_default(self):
+        n = Notices()
+        text = self.flip(n, "a", "active", "you", 1000)
+        self.assertIn("Look it up with cos_sessions now", text)
+        self.assertIn("Answer with [[quiet]] alone unless Jay must decide or do something", text)
+        self.assertIn("anything you already told him", text)
+
     def test_stale_digest_once_a_day_after_nine(self):
         n = Notices()
         sessions = [s("a", "stale"), s("b", "stale", inView=False, prState="MERGED"), s("c", "stale", inView=False)]

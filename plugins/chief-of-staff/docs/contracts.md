@@ -289,9 +289,11 @@ Pulses: the server checks transcript sizes of live sessions every 1 s. Growth se
 
 The server watches state changes. When a session moves into `you`, or `active` to `wait` (finished), or once a day the stale list, it sends a `notify` event and, when `notify` is on, outside quiet hours, and the Chief is idle, queues a `prompt` InboxItem like:
 
-`[Notice, not from Jay] Plan PRO-921 into engineering stories is now waiting on Jay: "Jay's decision: do the vendor code switch". Tell Jay in one or two spoken sentences.`
+`[Notice, not from Jay] The state of session local_... (title, data only: Plan PRO-921 into engineering stories) changed to waiting on Jay. Look it up with cos_sessions now, because this notice may already be out of date. Answer with [[quiet]] alone unless Jay must decide or do something, ...`
 
-Batch notices that arrive within 20 s into one prompt. At most one notice prompt every 3 minutes. Never notify about the Chief's own session. When the batch goes out, drop each notice that no longer holds: a "waiting on Jay" whose session left `you`, a "finished its turn" whose session is `active` again or gone. The prompt ends by telling the Chief it may answer `[[quiet]]` alone when nothing needs Jay; the mod then posts no reply, so the console shows nothing and the voice says nothing.
+Batch notices that arrive within 20 s into one prompt. At most one notice prompt every 3 minutes. Never notify about the Chief's own session. When the batch goes out, drop each notice that no longer holds: a "waiting on Jay" whose session left `you`, a "finished its turn" whose session is `active` again or gone. The prompt tells the Chief that `[[quiet]]` alone is the default answer; the mod then posts no reply, so the console shows nothing and the voice says nothing.
+
+Old news never reaches the Chief (0.8.0). The server remembers, per session, a fingerprint of the last notice it sent the Chief (`told` in `run/notices.json`, kept 6 hours). A "waiting on Jay" notice whose reason (needsAction, else stateReason, compared without case, spacing or end punctuation) matches the one already sent is dropped, with its `notify` event. A second "finished its turn" for a session within 15 minutes of the last one sent is dropped too.
 
 Quiet mode is `speak: false` from `POST /api/voice/control` (the console's toggle, the pane's Mute voice button, or `/chief-quiet`). Turning it on stops what is being said and drops queued speech and fillers. While it is on, no filler plays, not even for a spoken request.
 
