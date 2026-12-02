@@ -2316,3 +2316,52 @@ test('the watchers stay off with watch false', { options: { watch: false } }, as
   await clock.advance(20 * 60_000)
   expect(fake.mcp.filter(c => c.tool === 'search_threads')).toEqual([])
 })
+
+// ------------------------------------------- persona after a compaction ---
+
+test('after a compaction the next prompt carries the persona again, once, where compose never runs', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] }) as never)
+  await becomeChief($, clock)
+  const persona = 'You are Chief. Jay calls you Chief.'
+  // A prompt with no compaction carries nothing extra.
+  await $.prompt.submit({ text: 'what needs me', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.at(-1)?.context ?? []).toEqual([])
+  await $.session.compact({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] } as never)
+  await $.prompt.submit({ text: 'and now?', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.at(-1)?.context?.[0]).toContain(persona)
+  expect(fake.prompts.at(-1)?.context?.[0]).toContain('after the conversation was compacted')
+  await $.prompt.submit({ text: 'thanks', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.at(-1)?.context ?? []).toEqual([])
+})
+
+test('a precompute, a vetoed compaction or a session that is not the Chief adds no persona', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  let veto = true
+  on('session.compact', () => (veto ? { skip: 'not now' } : { messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] }) as never)
+  await $.session.start(START)
+  // Not the Chief yet: a compaction changes nothing.
+  veto = false
+  await $.session.compact({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] } as never)
+  await becomeChief($, clock)
+  const before = fake.prompts.length
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.slice(before).every(p => (p.context ?? []).length === 0)).toBe(true)
+  veto = true
+  await $.session.compact({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] } as never)
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.at(-1)?.context ?? []).toEqual([])
+})
+
+test('where compose runs, a compaction adds no persona to the prompt', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] }) as never)
+  await becomeChief($, clock)
+  await $.prompt.compose(COMPOSE)
+  await $.session.compact({ messages: [{ role: 'user', text: 'Summary of the talk so far.', toolUses: [] }] } as never)
+  await $.prompt.submit({ text: 'after', wait: false, origin: { kind: 'composer' } } as never)
+  expect(fake.prompts.at(-1)?.context ?? []).toEqual([])
+})
