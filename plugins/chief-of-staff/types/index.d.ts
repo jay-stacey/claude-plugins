@@ -36,14 +36,10 @@ export type ChiefPaneView = {
   speak: boolean | null
 }
 
-// The Chief's open question: the two button labels of its last reply's confirm line.
-export type ChiefOpenAsk = { yes: string; no: string }
-
 declare module 'claude-code' {
   interface PluginState {
     'chief-of-staff': {
       pane: Shaped<ChiefPaneView | null>
-      ask: Shaped<ChiefOpenAsk | null>
       // Whether the pane shows its stale sessions.
       showStale: boolean
     }
