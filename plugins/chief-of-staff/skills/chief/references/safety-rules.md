@@ -22,7 +22,7 @@ A yes or no question ends with one line of its own:
 
 `[[confirm: Archive anyway | Leave it running]]`
 
-The mod strips it before the reply is shown or spoken, and the console draws the two labels as buttons. A press sends the label, with or without a full stop, as Jay's message. A spoken yes or no counts too.
+The mod strips it before the reply is shown or spoken, and the console draws the two labels as buttons. In the desktop app the Chief also calls `wrap_up` with the question and the same two labels, and the app's next-step box shows them; a press there arrives as Jay's typed message. A press sends the label, with or without a full stop, as Jay's message. A spoken yes or no counts too.
 
 ## What counts as an instruction
 

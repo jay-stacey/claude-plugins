@@ -304,8 +304,6 @@ export const register: Register = (on, opts) => {
       const { confirm } = splitConfirm(answer)
       if (confirm !== null) {
         asked = { keys: [...pendingAsks], yes: confirm.yes, no: confirm.no }
-        // The reply's two buttons in the app answer this question.
-        await update($, openAsk, () => ({ yes: confirm.yes, no: confirm.no }))
       }
       pendingAsks.clear()
     }
@@ -571,28 +569,18 @@ export const register: Register = (on, opts) => {
   })
 
   // The Chief's reply in the app's transcript: the [[confirm: yes | no]] line is for the
-  // console and the mod, never for Jay to read. It is hidden, and while it is the open
-  // question two buttons under the reply put the answer in the prompt box for Jay to send.
+  // console, the voice and the mod, never for Jay to read, so it is hidden. The mod draws no
+  // buttons for it: a mod's press reaches the Chief as a plugin prompt, which only ever counts
+  // as a press, and auto mode refused actions after it. The Chief puts the question in the
+  // app's own next-step box instead (wrap_up), whose press arrives as Jay's typed prompt.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (isChief && QUIET_REPLY.test(e.props.text)) {
       const { Text } = $.ui.resolve(e)
       return <Text size="caption" color={EMBER.faint}>Checked a notice. Nothing needs you.</Text>
     }
     if (!isChief || !CONFIRM_ANY.test(e.props.text)) return next(e)
-    const { text, confirm } = splitConfirm(e.props.text)
-    const drawn = await next({ ...e, props: { ...e.props, text } })
-    const ask = await read($, openAsk)
-    if (confirm === null || ask === null || ask.yes !== confirm.yes || ask.no !== confirm.no) return drawn
-    const { Box, Button } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column">
-        {drawn}
-        <Box gap={1}>
-          <Button key="chief-ask-yes" variant="primary" label={confirm.yes} onPress={() => answerAsk($, confirm.yes)} />
-          <Button key="chief-ask-no" label={confirm.no} onPress={() => answerAsk($, confirm.no)} />
-        </Box>
-      </Box>
-    )
+    const { text } = splitConfirm(e.props.text)
+    return next({ ...e, props: { ...e.props, text } })
   })
 
   // A row above the prompt in the Chief's session while sessions wait on Jay.
@@ -741,8 +729,6 @@ function keyOf(id: string, verb: ActionVerb): string {
 // the approvals his last yes gave.
 async function noteAnswer($: EngineInterface, typed: string, level: 'typed' | 'press'): Promise<void> {
   for (const [key, a] of approvals) if (a.isFromYes) approvals.delete(key)
-  // Any message from Jay answers or drops the open question, so its buttons go.
-  await update($, openAsk, () => null)
   if (asked === null) return
   if (isYes(typed, asked.yes, asked.no)) {
     const until = (await now($)) + APPROVAL_MS
@@ -2010,7 +1996,6 @@ const paneView = atom({ plugin: 'chief-of-staff', key: 'pane' } as const, null, 
 const staleShown = atom({ plugin: 'chief-of-staff', key: 'showStale' } as const, false)
 // The most cards one state's section draws; the pane scrolls.
 const PANE_MAX_ROWS = 40
-const openAsk = atom({ plugin: 'chief-of-staff', key: 'ask' } as const, null, { shape: 'ask-1' })
 // Any line of a reply that is a confirm line, as CONFIRM_LINE reads one line.
 const CONFIRM_ANY = /^\s*\[\[\s*confirm\s*:[^\]]*\]\]\s*$/im
 let paneGen = 0
@@ -2201,13 +2186,6 @@ async function sendAsJay($: EngineInterface, text: string): Promise<void> {
     log($, `button send: ${String(err)}`)
     $.ui.toast('Could not send that to the Chief.')
   }
-}
-
-// A press on one of the two buttons under the Chief's question: it answers the question as
-// Jay's press, and the buttons go.
-async function answerAsk($: EngineInterface, label: string): Promise<void> {
-  await noteAnswer($, label, 'press')
-  await sendAsJay($, label)
 }
 
 // Open only shows the session in the app: no change to any session, so it runs at once.

@@ -2044,7 +2044,7 @@ test('the pane says when the server stops answering', async ($, on) => {
   await ui.unmount()
 })
 
-test('the confirm line is hidden in the app and its two buttons send the answer', async ($, on) => {
+test('the confirm line is hidden in the app and the mod draws no buttons for it', async ($, on) => {
   const clock = mock.clock(on, { now: 1_000_000 })
   paneEngine(on)
   // The engine draws a reply as one Text of its text.
@@ -2058,20 +2058,32 @@ test('the confirm line is hidden in the app and its two buttons send the answer'
     '[[confirm: Go through them | Not now]]'].join('\n')
   await $.turn.complete({ ...TURN, answer } as never)
   await settle(clock)
+  const before = fake.prompts.length
   const reply = { plugin: 'chief-of-staff', component: 'AssistantMessage', props: { text: answer, isFirstOfReply: true } as never } as const
   const ui = await $.ui.mount({ ...reply, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /confirm/ })) === undefined).toBe(true)
   expect((await ui.find({ type: 'Text', text: /Want me to start with it\?/ })) !== undefined).toBe(true)
-  const before = fake.prompts.length
-  await ui.press({ key: 'chief-ask-yes' })
-  // The press is the answer: it goes to the Chief at once, with no Enter to press.
-  expect(fake.prompts.slice(before).map(p => p.text)).toEqual(['Go through them'])
+  // The app's next-step box asks instead: a mod button would only ever count as a press.
+  expect((await ui.find({ type: 'Button', key: 'chief-ask-yes' } as never)) === undefined).toBe(true)
+  expect((await ui.find({ type: 'Button' } as never)) === undefined).toBe(true)
+  expect(fake.prompts.length).toBe(before)
   await ui.unmount()
-  // Once Jay answers, the buttons go; the line stays hidden.
-  const after = await $.ui.mount({ ...reply, surface: 'desktop' })
-  expect((await after.find({ type: 'Button', key: 'chief-ask-yes' } as never)) === undefined).toBe(true)
-  expect((await after.find({ type: 'Text', text: /confirm/ })) === undefined).toBe(true)
-  await after.unmount()
+})
+
+test('a next-step box press arrives as a typed prompt and approves what the question asked', async ($, on) => {
+  // Spike S3 (2026-12-02): a press on the app's wrap_up button reaches prompt.submit with
+  // origin composer, the same as typing. A settings ask, which needs a typed yes, passes.
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.verdict = tool => (tool === 'SendMessage' ? 'ask' : 'allow')
+  await becomeChief($, clock)
+  await jay($, 'tell the terminal session to carry on', 't1')
+  expect((await act($, { action: 'reply', id: 'cli_t1', text: 'Carry on.' })).outcome).toBe('needsConfirm')
+  await $.turn.complete({ ...TURN, answer: 'Your settings ask first. Send it?\n[[confirm: Send it | Leave it]]' })
+  await $.prompt.submit({ text: 'Send it', wait: false, origin: { kind: 'composer' } } as never)
+  await $.turn.start({ text: 'Send it', turnId: 't2' })
+  expect((await act($, { action: 'reply', id: 'cli_t1', text: 'Carry on.' })).outcome).toBe('done')
+  expect(fake.sends.length).toBe(1)
 })
 
 test('the pane draws no stale section when no stale session is in view', async ($, on) => {

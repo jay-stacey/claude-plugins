@@ -42,7 +42,7 @@ The Chief's whole session takes the console's ember look too: dark ember colors 
 - `/chief-pane` opens the pane again after you close it.
 - Quiet mode: the pane's Mute voice button, or `/chief-quiet` (`on`, `off`, or alone to switch), stops the Chief speaking its replies. They still show as text. The choice survives a restart.
 - The Chief keeps replies short: the one thing that matters, at most one more sentence, and at most one question. A notice that turns out to need nothing from you shows only as a faint line.
-- When the Chief asks you a yes or no question, two buttons show under its reply. A press sends that answer to the Chief at once. The `[[confirm: ...]]` line the console uses is hidden in the app.
+- When the Chief asks you a yes or no question in the app, it puts the question in the app's next-step box with two buttons. A press there counts as your own typed answer, so it passes your settings and auto mode. The `[[confirm: ...]]` line the console uses is hidden in the app.
 
 The browser console is off by default. Set `open_console` to true to open it on `/chief` as before. Without the mod, the `/chief` skill still opens the console itself.
 
