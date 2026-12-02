@@ -155,7 +155,7 @@ class NoticeBatches(unittest.TestCase):
         for states in (["you"], ["active"], ["you"], ["wait"]):
             for x in n.observe([s("a", states[0])]):
                 n.queue(x, 0)
-        text = n.due(30, chief_connected=True, chief_busy=False, notify_on=True, quiet="", local_minutes=600)
+        text = n.due(45, chief_connected=True, chief_busy=False, notify_on=True, quiet="", local_minutes=600)
         self.assertEqual(text.count("session a "), 1)
         self.assertIn("changed to waiting on Jay", text)
         self.assertNotIn("finished its turn", text)

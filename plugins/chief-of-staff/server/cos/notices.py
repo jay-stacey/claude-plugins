@@ -16,6 +16,7 @@ from .config import in_quiet_hours
 from .transcripts import clip
 
 BATCH_S = 20
+YOU_SETTLE_S = 45      # a "waiting on Jay" must last this long before it becomes a prompt
 MIN_GAP_S = 180        # at most one notice prompt every 3 minutes
 BUSY_RETRY_S = 5
 STALE_DIGEST_AFTER = 9 * 60    # minutes after midnight, local time
@@ -168,9 +169,14 @@ class Notices:
                             f"{count} stale and could be archived: {refs}.")
 
     def queue(self, notice, now):
+        """Holds a notice for the batch. A "waiting on Jay" holds the batch for 45 seconds:
+        sessions often pause for a moment (a tool prompt, a test run) and go back to work,
+        and a notice about that pause is out of date before Jay hears it."""
         self.pending.append(notice)
         if self.flush_at is None:
             self.flush_at = now + BATCH_S
+        if notice.get("kind") == "you":
+            self.flush_at = max(self.flush_at, now + YOU_SETTLE_S)
 
     def due(self, now, *, chief_connected, chief_busy, notify_on, quiet, local_minutes, current=None):
         """The prompt text to queue for the Chief now, or None. `current` maps session id to its

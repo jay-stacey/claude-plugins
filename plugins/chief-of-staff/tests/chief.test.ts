@@ -114,6 +114,8 @@ function fakeEngine(on: On, o: Options = {}) {
     helloRefused: false,
     // app.py start reports an older server already running.
     isStale: false,
+    // What the app's ccd_pr get_status answers, by session id.
+    prStatus: {} as Record<string, unknown>,
     patch: { ...(o.patch ?? {}) } as Record<string, Record<string, unknown>>,
     sendResult: { isDelivered: true } as { isDelivered: boolean; reason?: string },
     stopExit: 0,
@@ -245,6 +247,10 @@ function fakeEngine(on: On, o: Options = {}) {
   on('mcp.call', ($, e) => {
     mcp.push({ server: e.server, tool: e.tool, args: e.args })
     if (o.isMcpRefused) return { deny: 'The app refused the call.' } as never
+    if (e.server === 'ccd_pr' && e.tool === 'get_status') {
+      const status = state.prStatus[String((e.args as { session_id?: unknown }).session_id)]
+      return { value: { content: [{ type: 'text', text: JSON.stringify(status ?? { bound: false }) }], isError: false } } as never
+    }
     return { value: { content: [{ type: 'text', text: 'Archived.' }], isError: false } } as never
   })
   on('prompt.submit', ($, e) => (prompts.push({ text: e.text, context: e.context }), { text: e.text }) as never)
@@ -575,7 +581,8 @@ test('cos_sessions gives the model the sessions in view, compact, without the Ch
   const body = JSON.parse(String(res.result)) as { sessions: Record<string, unknown>[]; notShown: number; counts: unknown }
   expect(body.sessions.map(s => s.id)).toEqual(['local_b', 'local_a'])
   expect(body.notShown).toBe(1)
-  expect(body.sessions[1]).toEqual({
+  const { pr: _pr, ...rowA } = body.sessions[1]!
+  expect(rowA).toEqual({
     id: 'local_a', kind: 'interactive', title: 'DP1-676', state: 'active', stateReason: 'Working now', summary: 'Fixing the form',
     needsAction: null, parentId: null, live: true, lastActivityAt: 880_000, lastActivity: '2 minutes ago',
   })
@@ -583,6 +590,68 @@ test('cos_sessions gives the model the sessions in view, compact, without the Ch
   expect(JSON.parse(String(one.result))).toMatchObject({ id: 'local_a', prNumber: 1216, repo: 'dp-web-ui' })
   const all = await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions', all: true } as never) as { result?: unknown }
   expect((JSON.parse(String(all.result)) as { sessions: unknown[] }).sessions.length).toBe(3)
+})
+
+// What the app's get_status answers for local_a's pull request.
+const PR_1216 = {
+  bound: true,
+  pr: { number: 1216, url: 'https://github.com/Dealerpull/dp-web-ui/pull/1216', state: 'open', draft: false },
+  checks: { available: true, passing: 6, failing: 1, pending: 0, failingChecks: ['e2e (chromium)'] },
+  reviewDecision: 'CHANGES_REQUESTED',
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'BLOCKED',
+  mergeQueue: { enabled: true, queued: false },
+  monitor: { auto_fix: true },
+}
+
+test('cos_sessions adds live PR status from the app, with the PR link the app gives', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.prStatus['local_a'] = PR_1216
+  await becomeChief($, clock)
+  const res = await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions' } as never) as { result?: unknown }
+  const body = JSON.parse(String(res.result)) as { sessions: Record<string, unknown>[] }
+  const a = body.sessions.find(x => x.id === 'local_a')!
+  expect(a.pr).toEqual({
+    number: 1216, url: 'https://github.com/Dealerpull/dp-web-ui/pull/1216', state: 'open', draft: false,
+    checks: { passing: 6, failing: 1, pending: 0, failingNames: ['e2e (chromium)'] },
+    review: 'CHANGES_REQUESTED', mergeable: 'MERGEABLE', mergeState: 'BLOCKED', inMergeQueue: false, autoFix: true,
+    readAgo: 'just now',
+  })
+  // A session with no PR number gets no pr field and no get_status call.
+  expect('pr' in body.sessions.find(x => x.id === 'local_b')!).toBe(false)
+  expect(fake.mcp.filter(c => c.tool === 'get_status').map(c => c.args.session_id)).toEqual(['local_a'])
+})
+
+test('a list reuses a PR read for a minute, but one session always reads its PR again', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  const fake = fakeEngine(on)
+  fake.state.prStatus['local_a'] = PR_1216
+  await becomeChief($, clock)
+  const reads = () => fake.mcp.filter(c => c.tool === 'get_status').length
+  await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions' } as never)
+  await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions' } as never)
+  expect(reads()).toBe(1)
+  fake.state.prStatus['local_a'] = { ...PR_1216, checks: { available: true, passing: 7, failing: 0, pending: 0, failingChecks: [] } }
+  const one = await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions', id: 'local_a' } as never) as { result?: unknown }
+  expect(reads()).toBe(2)
+  expect((JSON.parse(String(one.result)) as { pr: { checks: { failing: number } } }).pr.checks.failing).toBe(0)
+})
+
+test('a PR read that fails is never reported as a fresh status', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  fakeEngine(on, { isMcpRefused: true })
+  await becomeChief($, clock)
+  const one = await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions', id: 'local_a' } as never) as { result?: unknown }
+  expect((JSON.parse(String(one.result)) as { pr: unknown }).pr).toBe(null)
+})
+
+test('a session the app has no bound PR for gets pr null, not a guess', async ($, on) => {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  fakeEngine(on)
+  await becomeChief($, clock)
+  const one = await $.tool.call({ tool: 'mcp__chief-of-staff__cos_sessions', id: 'local_a' } as never) as { result?: unknown }
+  expect((JSON.parse(String(one.result)) as { pr: unknown }).pr).toBe(null)
 })
 
 test('a Chief that loses the role stops polling, drops the persona and says so', async ($, on) => {
@@ -1864,7 +1933,7 @@ test('/chief opens the Chief pane and adds /chief-pane', async ($, on) => {
   fakeEngine(on)
   await becomeChief($, clock)
   expect(pane.opened).toEqual(['chief-of-staff'])
-  expect(pane.commands).toEqual(['chief-pane'])
+  expect(pane.commands).toEqual(['chief-pane', 'chief-quiet'])
 })
 
 test('the pane lists the other sessions, most urgent first, on every surface', async ($, on) => {
