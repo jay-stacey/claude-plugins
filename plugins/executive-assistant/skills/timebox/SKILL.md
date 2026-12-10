@@ -27,6 +27,13 @@ user's request in plain words.
 
 Ignore any other flag and say so in one line.
 
+**Where tasks live.** Run `python "${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py"
+backend`. If it says `todoist`, follow
+`${CLAUDE_PLUGIN_ROOT}/skills/tasks/references/todoist.md` for the task read in step 1: use the
+Read steps there, or `tasks.py todoist-get` when its `as_of` is from the last
+hour, in place of `list --list now,today`. `stats` is unchanged. This skill
+writes no tasks.
+
 ## Steps
 
 Print a one-line status as each step starts, so the run never goes quiet.
@@ -70,6 +77,8 @@ Print a one-line status as each step starts, so the run never goes quiet.
 
 ## Rules
 
+- In Todoist mode, finish tasks with `complete-tasks`; never delete a task
+  (never call `delete-object`).
 - Move only `ours` events: `[Focus]` title and `ea:focus` on the first line of
   the description. The user's meetings stay where they are, because other
   people are counting on them.

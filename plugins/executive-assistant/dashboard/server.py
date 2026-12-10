@@ -42,7 +42,9 @@ from plugin_config import option  # noqa: E402
 STATIC = HERE / "static"
 EDITOR_BUNDLE = PLUGIN_ROOT / "skills" / "notes-viewer" / "assets" / "editor.bundle.js"
 NOTES_INDEX = PLUGIN_ROOT / "skills" / "notes" / "scripts" / "notes_index.py"
-STATUS_FOR_CODE = {2: 400, 3: 409, 4: 422, 5: 404}
+STATUS_FOR_CODE = {2: 400, 3: 409, 4: 422, 5: 404, 6: 409}
+TODOIST_READ_ONLY = ("Your tasks are in Todoist, so Day Desk shows them read-only. "
+                     "Ask in the chat to change one, or change it in Todoist.")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
          ".ico": "image/x-icon", ".json": "application/json"}
@@ -92,8 +94,14 @@ def parse_profile(text, env=os.environ):
 # -------------------------------------------------------------- app --------
 
 class App:
-    def __init__(self, vault, token, toast=True, dev=False, fixed_now=None, claude_cmd=None):
+    def __init__(self, vault, token, toast=True, dev=False, fixed_now=None, claude_cmd=None, backend=None):
         self.vault = Path(vault).expanduser()
+        try:
+            self.backend = tasks.backend_of(backend)
+        except tasks.Fail:
+            self.backend = "markdown"
+        self.task_refreshing = False
+        self.task_refresh_error = None
         if not self.vault.is_dir():
             raise SystemExit(f"The notes folder does not exist: {self.vault}")
         self.token = token
@@ -109,7 +117,8 @@ class App:
         try:
             import chat as chat_mod
             self.chat_mod = chat_mod
-            self.chat = chat_mod.ChatRunner(str(self.vault), str(PLUGIN_ROOT), claude_cmd=claude_cmd, dev=dev)
+            self.chat = chat_mod.ChatRunner(str(self.vault), str(PLUGIN_ROOT), claude_cmd=claude_cmd, dev=dev,
+                                            backend=self.backend)
         except Exception as e:      # chat stays off; the page says so
             self.chat_mod, self.chat_error = None, f"Chat is not available: {e.__class__.__name__}."
         try:
@@ -127,7 +136,7 @@ class App:
 
     # --- task tool, in process
     def t(self, *argv):
-        args = ["--vault", str(self.vault)]
+        args = ["--vault", str(self.vault), "--backend", self.backend]
         if self.fixed_now:
             args += ["--now", self.fixed_now]
         try:
@@ -202,6 +211,56 @@ class App:
         threading.Thread(target=work, daemon=True).start()
         return {"started": True}
 
+    # --- tasks in Todoist
+    def todoist_tasks(self):
+        """The saved Todoist copy in the /api/tasks shape, read-only."""
+        out = {"backend": "todoist", "read_only": True, "note": TODOIST_READ_ONLY,
+               "refreshing": self.task_refreshing, "refresh_error": self.task_refresh_error,
+               "tasks": [], "counts": {}, "today_cap": tasks.TODAY_CAP, "today_used": 0,
+               "as_of": None, "stale": True, "problems": []}
+        try:
+            snap = self.t("todoist-get")
+        except HttpError:
+            return out
+        done = [{"id": e.get("task"), "title": e.get("title") or "Finished task", "list": "done",
+                 "done_at": e.get("ts"), "priority": None, "backend": "todoist"}
+                for e in self.t_events() if e.get("event") == "done" and e.get("backend") == "todoist"]
+        cutoff = (self.now() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
+        out.update(tasks=snap["tasks"] + [d for d in done if str(d["done_at"] or "") >= cutoff],
+                   counts=snap["counts"], today_used=snap["today_used"], as_of=snap.get("as_of"),
+                   stale=snap.get("stale", True), problems=snap.get("problems") or [])
+        return out
+
+    def t_events(self):
+        try:
+            with self.lock:
+                return tasks.Store(str(self.vault)).events()
+        except tasks.Fail:
+            return []
+
+    def start_task_refresh(self):
+        if self.backend != "todoist":
+            raise HttpError(400, "Tasks are markdown files here. There is nothing to refresh.")
+        if not self.chat:
+            raise HttpError(503, "Refresh needs the chat runner, which is not available.")
+        if self.task_refreshing:
+            return {"started": False, "note": "A refresh is already running."}
+        self.task_refreshing = True
+        self.task_refresh_error = None
+
+        def work():
+            try:
+                result = self.chat.refresh_tasks() or {}
+                if not result.get("ok"):
+                    self.task_refresh_error = result.get("error") or "Todoist could not be read."
+            except Exception as e:
+                self.task_refresh_error = f"Todoist could not be read ({e.__class__.__name__})."
+            finally:
+                self.task_refreshing = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
     # --- state
     def state(self):
         today = self.now().date().isoformat()
@@ -223,7 +282,8 @@ class App:
                 "schedule": self.schedule(), "brief": brief,
                 "nudges": self.nudger.pending() if self.nudger else [],
                 "nudges_error": None if self.nudger else getattr(self, "nudges_error", "Reminders are off."),
-                "chat": chat_state, "server": {"started_at": self.started_at}}
+                "chat": chat_state, "server": {"started_at": self.started_at},
+                "tasks_backend": self.backend}
 
     def nudge_inputs(self):
         """What the nudger needs, read fresh each tick."""
@@ -383,6 +443,15 @@ class App:
         # Close the day even when one item is stale (a task deleted or moved on
         # disk since the page loaded). Skipped items are reported, not fatal.
         skipped = []
+        if self.backend == "todoist":
+            # Day Desk cannot reach Todoist. Finishing and moving tasks happens
+            # in the chat or the /shutdown skill; here only the day is saved.
+            for tid in body.get("done") or []:
+                skipped.append({"id": tid, "why": "Finish it in Todoist or ask the chat; Day Desk cannot."})
+            for m in body.get("moved") or []:
+                skipped.append({"id": (m or {}).get("id") if isinstance(m, dict) else None,
+                                "why": "Move it in Todoist or ask the chat; Day Desk cannot."})
+            body = {**body, "done": [], "moved": []}
         for tid in body.get("done") or []:
             try:
                 self.t("done", tid)
@@ -414,8 +483,12 @@ class App:
             Path(tmp).unlink(missing_ok=True)
         self.t("archive", "--days", "7")
         lines = []
-        all_done = [t for t in self.t("list", "--all")["tasks"]
-                    if t.get("list") == "done" and str(t.get("done_at", "")).startswith(data["date"])]
+        if self.backend == "todoist":
+            all_done = [t for t in self.todoist_tasks()["tasks"]
+                        if t.get("list") == "done" and str(t.get("done_at", "")).startswith(data["date"])]
+        else:
+            all_done = [t for t in self.t("list", "--all")["tasks"]
+                        if t.get("list") == "done" and str(t.get("done_at", "")).startswith(data["date"])]
         if all_done:
             lines.append("Done today:")
             lines += [f"- {t['done_at'][11:]} {t['title']}" for t in sorted(all_done, key=lambda t: t["done_at"])]
@@ -606,6 +679,14 @@ def route(app, method, path, query, body):
     m = re.fullmatch(r"/api/tasks/(t-\d+)(?:/(move|done|drop|park|resume))?", path)
     if path == "/api/state" and method == "GET":
         return app.state()
+    if app.backend == "todoist" and path.startswith("/api/tasks"):
+        if path == "/api/tasks" and method == "GET":
+            return app.todoist_tasks()
+        if path == "/api/tasks/refresh" and method == "POST":
+            return app.start_task_refresh()
+        raise HttpError(409, TODOIST_READ_ONLY, backend="todoist")
+    if path == "/api/tasks/refresh" and method == "POST":
+        return app.start_task_refresh()
     if path == "/api/tasks" and method == "GET":
         lists = query.get("lists") or "now,today,week,later,done"
         out = app.t("list", "--list", lists)

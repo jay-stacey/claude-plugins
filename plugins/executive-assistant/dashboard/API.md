@@ -76,6 +76,23 @@ speed.
 | `POST /api/tasks/<id>/park` | `{"next": "rerun the test"}` | `{"task"}`, or `422` |
 | `POST /api/tasks/<id>/resume` | | `{"task", "demoted"}` |
 | `GET /api/parse?text=...` | | quick-add preview |
+| `POST /api/tasks/refresh` | | Todoist mode only: `{"started": true}`. A headless, read-only run reads Todoist and saves it with `tasks.py todoist-save`. |
+
+#### Todoist mode
+
+When the `task_backend` setting is `todoist`, the tasks live in Todoist and
+Day Desk cannot reach the connector itself. `GET /api/tasks` then returns the
+copy the assistant last saved (`tasks.py todoist-get`) plus finished tasks
+from the log: `{"backend": "todoist", "read_only": true, "as_of", "stale",
+"refreshing", "refresh_error", "problems", "tasks", "counts", "today_cap",
+"today_used"}`. Task ids are Todoist ids. Every other `/api/tasks` call
+answers `409` with a plain sentence, and the page sends the change to the chat
+instead, which may use the Todoist task writes (`add-tasks`, `update-tasks`,
+`complete-tasks`, `add-comments`; never `delete-object`). `GET /api/state`
+carries `tasks_backend`. The focus timer works on a Todoist id;
+`focus-end` with `done` returns `complete: <id>` and the page asks the chat to
+complete it. `POST /api/shutdown` saves the day but skips `done` and `moved`
+items, and the page points the user to the chat for the shutdown.
 
 ### Focus
 

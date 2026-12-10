@@ -6,7 +6,8 @@ next five workdays, and checks Linear, Slack and Jira for what needs you. It
 then picks one task to start with and books focus time. During the day it runs
 focus timers, helps you recover after interruptions, and re-plans when the day
 changes. In the evening it closes the day and saves tomorrow's first step.
-Your tasks are plain markdown files in your notes folder. A local dashboard
+Your tasks are plain markdown files in your notes folder, or live in Todoist
+if you prefer (see [Tasks in Todoist](#tasks-in-todoist)). A local dashboard
 called Day Desk shows it all and has a chat box.
 
 Built for one person with ADHD: one thing at a time, short answers, no guilt.
@@ -34,6 +35,7 @@ questions and writes your profile.
 | Key | What it does | Default |
 |---|---|---|
 | `notes_vault_path` | Your notes folder. Tasks, rules and the dashboard all live here. Empty turns notes off, and most of the plugin needs it. | none |
+| `task_backend` | Where your tasks live: `markdown` (files in the notes folder) or `todoist` (the claude.ai Todoist connector). | `markdown` |
 | `timezone` | Time zone for the calendar and daily notes. | `America/Toronto` |
 | `notes_daily_folder` | Daily notes folder, inside the vault. | `daily` |
 | `notes_date_format` | Daily note file name format. | `YYYY-MM-DD` |
@@ -163,6 +165,31 @@ together, at most three parked. A long Today list turns into a guilt pile.
 When you hit a limit, the assistant offers to swap a task out or put the new
 one in This week.
 
+### Tasks in Todoist
+
+Set `task_backend` to `todoist` and turn on the claude.ai Todoist connector.
+The skills then read and write Todoist instead of `{vault}/tasks/`. Nothing
+else changes: the timer, points, streak, brief and shutdown still live in your
+notes folder.
+
+| The assistant says | In Todoist |
+|---|---|
+| Now | the label `now`, on one task |
+| Today | due today (or overdue), at most five with Now |
+| This week | due later this week |
+| Later | no due date |
+| Parked | the label `parked`, at most three; the next step is a comment |
+| Waiting | the label `waiting`, not counted in the five |
+| Priority high, med, low | p1, p2, p3 |
+| Estimate | the task's duration |
+| First step | the first description line, `First step: ...` |
+| Source | a `Source: <link>` line in the description |
+
+Finished tasks are completed, never deleted. The full rules are in
+[`skills/tasks/references/todoist.md`](skills/tasks/references/todoist.md).
+`scripts/tasks.py` translates (`todoist-args`) and keeps a read-only copy of
+your open tasks (`todoist-save`) so Day Desk can show them.
+
 ### Notes, in plain words
 
 - "Save this to my notes."
@@ -290,6 +317,14 @@ The plugin's own state. Safe to read, not meant for editing.
 A local page on your machine, started with `/dashboard`. It shows the same
 files the skills use.
 
+**In Todoist mode** the page cannot reach Todoist itself. It shows the copy the
+assistant saved on its last read, with the time ("Tasks from Todoist, as of
+09:12") and a Refresh link that reads Todoist again in the background. The
+task list is read-only: Done, Make Now, Park, Resume and quick-add send the
+change to the chat, which makes it in Todoist. Clicking a task opens it in
+Todoist. The focus timer works as usual. Close the day in the chat or with
+`/shutdown`.
+
 | View | What it does |
 |---|---|
 | Today | Your Now card with its first step, Up Next, Done Today, the day timeline with a now-line, a countdown to the next meeting, and follow-ups. |
@@ -339,6 +374,8 @@ These never happen on their own:
 - Changing a real meeting. Only blocks the assistant created (title starts with
   `[Focus]`) can be moved. Your meetings are never edited, accepted or declined.
 - Changing Linear or Jira status, or commenting on tickets.
+- Deleting a Todoist task. Finished tasks are completed, and Todoist can
+  uncomplete them.
 - Offering a Gmail filter, a schedule, or a start-at-login task without your yes.
 
 What does happen without asking: email rules marked `auto` trash, archive and
@@ -368,7 +405,7 @@ plugins/executive-assistant/
   .claude-plugin/plugin.json   manifest and userConfig
   agents/                      assistant (main), email, calendar, task, initializer
   skills/                      user commands and hidden worker skills
-  scripts/                     tasks.py, email_rules.py, session_context.py, helpers
+  scripts/                     tasks.py, todoist_map.py, email_rules.py, session_context.py, helpers
   dashboard/                   Day Desk server, chat, nudges, shell guard, static page
   hooks/hooks.json             opt-in SessionStart day-plan line
   templates/, config/          starter files, defaults, personality presets
@@ -383,6 +420,19 @@ workers (`user-invocable: false`, not in the slash menu): `gmail-processor`,
 `jira-reviewer`, `linear-reviewer`, `initializer`, `response-style`.
 
 ## Changelog
+
+**v8.3.0** - December 2026
+- New `task_backend` setting: `markdown` (default) or `todoist`. In Todoist
+  mode the `tasks`, `morning-brief`, `focus`, `timebox` and `shutdown` skills
+  read and write Todoist through the claude.ai connector, with the mapping in
+  `skills/tasks/references/todoist.md`.
+- `tasks.py` gains `backend`, `todoist-args`, `todoist-save` and
+  `todoist-get`. In Todoist mode its file commands refuse with exit code 6,
+  `done` only logs points, and the focus timer runs on a Todoist id.
+- Day Desk shows the saved Todoist copy read-only, with a background refresh,
+  and sends task changes to the chat. In Todoist mode the chat may use
+  `add-tasks`, `update-tasks`, `complete-tasks` and `add-comments`; never
+  `delete-object`.
 
 **v8.1.0** - November 2026
 - Gmail and Calendar now come from the claude.ai connectors. The bundled

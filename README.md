@@ -26,7 +26,7 @@ Or run `/init` for a guided walkthrough.
 
 | Plugin | Version | What it does |
 |---|---|---|
-| [executive-assistant](plugins/executive-assistant) | 8.2.0 | A morning brief that remembers your email rules and plans the week, focus sessions with check-ins, an end-of-day shutdown, markdown tasks, and Day Desk, a local dashboard with chat. Built for an ADHD workday. |
+| [executive-assistant](plugins/executive-assistant) | 8.3.0 | A morning brief that remembers your email rules and plans the week, focus sessions with check-ins, an end-of-day shutdown, tasks in markdown or Todoist, and Day Desk, a local dashboard with chat. Built for an ADHD workday. |
 | [voice-replies](plugins/voice-replies) | 1.8.0 | Reads Claude's replies aloud. Haiku rewrites each reply for speech, and Kokoro speaks it on your GPU (or CPU). Sessions take turns, each keeps its own voice, and a reply that arrives while another session speaks waits for Play. Stays quiet in the Chief of Staff session. |
 | [session-manager](plugins/session-manager) | 1.2.0 | Sorts your open Claude sessions into one sidebar section per project, and new sessions file themselves. Type `/organize` to sort. Type `/manager` to see which are stale, which wait on you, and which are done but not archived, with one next step each. Can bulk archive long-idle sessions and report leftover worktrees. |
 | [software-factory](plugins/software-factory) | 0.3.3 | An AI software factory. A CTO agent turns your goals into work for 14 role agents that plan, design, build, review and test code, in one repo or across a folder of repos. Teams map to Linear teams and sub-teams, bugs and tech debt run in team streams, cycles sync with Linear, and the CTO baselines work in flight and sends regular reports with improvement proposals. You approve at four gates and merge the pull requests. Includes a local control center with a kanban, a live org chart and token budgets. |
@@ -38,8 +38,9 @@ Or run `/init` for a guided walkthrough.
 Your workday, start to finish: `/morning-brief` (email rules, five-day calendar,
 one task to start with), `/focus` (timer, stuck, park, resume), `/timebox`
 (mid-day re-plan), `/inbox-zero`, `/shutdown` (close the day), `/dashboard`
-(Day Desk, a local dashboard with chat), and `/init` (setup). Tasks and email
-rules are plain markdown files in your notes folder.
+(Day Desk, a local dashboard with chat), and `/init` (setup). Email rules are
+plain markdown files in your notes folder. Tasks are markdown files there too,
+or live in Todoist when the `task_backend` setting is `todoist`.
 
 Requires the claude.ai Gmail and Google Calendar connectors for Gmail and
 Calendar; Slack, Atlassian, and Linear connectors are optional and enabled per

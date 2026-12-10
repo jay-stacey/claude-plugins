@@ -1,6 +1,7 @@
 """Tests for scripts/tasks.py. Run: python -m unittest discover -s plugins/executive-assistant/tests"""
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,8 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+# These tests cover the markdown store; keep the user's task_backend setting out.
+os.environ["CLAUDE_PLUGIN_OPTION_TASK_BACKEND"] = "markdown"
 import tasks  # noqa: E402
 
 NOW = "2026-10-13T09:48"   # a Tuesday

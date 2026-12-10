@@ -130,7 +130,10 @@ Commit titles follow `<plugin> <version>: <what changed>` or
   short name. Slack, Atlassian, and Linear connectors are optional.
 - Tasks are markdown files in `{vault}/tasks/`. `scripts/tasks.py` owns every
   read and write of them; skills and the dashboard call it and never edit task
-  files directly. Its tests: `python -m unittest discover -s plugins/executive-assistant/tests`.
+  files directly. With userConfig `task_backend: todoist` the tasks live in
+  Todoist instead: skills use the Todoist connector, `scripts/todoist_map.py`
+  holds the mapping, and `skills/tasks/references/todoist.md` is the one guide
+  every skill follows. Day Desk shows a read-only copy saved by `todoist-save`. Its tests: `python -m unittest discover -s plugins/executive-assistant/tests`.
 - Email rules and the user profile live in `{vault}/assistant/` (templates in
   `templates/`). Speech comes from the voice-replies plugin; this plugin has no
   TTS hook. Its only hook is an opt-in SessionStart note (`scripts/session_context.py`,
