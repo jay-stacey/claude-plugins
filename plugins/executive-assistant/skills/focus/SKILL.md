@@ -21,6 +21,24 @@ about the past. Follow `response-style`.
 T="python ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py"
 ```
 
+**Where tasks live.** Run `$T backend`. If it says `todoist`, follow
+`${CLAUDE_PLUGIN_ROOT}/skills/tasks/references/todoist.md` for every task read and write in this
+skill. These steps change:
+
+- Finding the Now or top Today task: use the Read steps, not `$T context`
+  alone.
+- Saving a first step: `$T todoist-args --id <id> --first-step "..."` plus
+  `update-tasks`.
+- Start: `$T focus-start <id> --minutes <n>m`, then send its `make_now` to
+  `update-tasks`.
+- Park: `$T todoist-args --id <id> --park` plus `update-tasks`, then
+  `add-comments` with "Next step: ..." and `notifyUsers: ["none"]`.
+- Resume: `$T todoist-args --id <id> --unpark --list now` plus
+  `update-tasks`. Read the next step back from the task's comments.
+- Done: `$T focus-end --result done` returns `complete: <id>`. Run
+  `complete-tasks` on it. Without a session, `complete-tasks`, then
+  `$T done <id>`.
+
 ## Pick the subcommand
 
 Read `$ARGUMENTS`. A number is the length in minutes. Words or a `t-` id name
@@ -112,6 +130,8 @@ next Now task with its first step.
 
 ## Safety
 
-Everything here changes only the user's own task files and timer. A scheduled
+Everything here changes only the user's own tasks and timer. In Todoist mode,
+finish tasks with `complete-tasks`; never delete a task (never call
+`delete-object`). A scheduled
 check-in is a one-time job inside this session, not a lasting schedule, so it
 needs no extra yes. Do not create recurring schedules from this skill.

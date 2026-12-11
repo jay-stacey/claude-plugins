@@ -71,6 +71,20 @@ def task_parts(vault):
 
     store = tasks.Store(vault)
     now_line, parked = "", 0
+    if tasks.backend_of(None) == "todoist":
+        # Tasks live in Todoist; the hook cannot call a connector, so it reads
+        # the copy the assistant saved on its last Todoist read.
+        snap = tasks._snapshot(store, dt.datetime.now()) or {}
+        n = snap.get("now") or {}
+        title = clean(n.get("title"), 50)
+        if title:
+            step, label = clean(n.get("next_step"), 70), "Next step"
+            if not step:
+                step, label = clean(n.get("first_step"), 70), "First step"
+            now_line = f'Now task is "{title}" (Todoist).'
+            if step:
+                now_line += f" {label}: {step}"
+        return now_line, len(snap.get("parked") or [])
     for task in store.all():
         f = task["fields"]
         if f.get("list") == "now" and not now_line:

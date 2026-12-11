@@ -1,6 +1,7 @@
 """Day Desk server tests, through real HTTP on a free port."""
 import http.client
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -11,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "dashboard"))
 sys.path.insert(0, str(ROOT / "scripts"))
+# These tests cover the markdown store; keep the user's task_backend setting out.
+os.environ["CLAUDE_PLUGIN_OPTION_TASK_BACKEND"] = "markdown"
 import server  # noqa: E402
 
 NOW = "2026-10-13T09:48"

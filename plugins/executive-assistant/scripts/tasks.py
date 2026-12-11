@@ -9,11 +9,19 @@ dashboard and the chat cannot drift apart on the format. Output is JSON.
 
 Commands: init, add, parse, list, show, update, move, done, drop, park,
 resume, archive, log, stats, context, brief-save, brief-get, shutdown-save,
-focus-start, focus-status, focus-end, schedule-save.
+focus-start, focus-status, focus-end, schedule-save, backend, todoist-args,
+todoist-save, todoist-get.
 Run ``python tasks.py <command> -h`` for flags.
 
+The ``task_backend`` setting picks where tasks live. ``markdown`` (default):
+the files above. ``todoist``: the claude.ai Todoist connector holds the tasks,
+the file commands refuse with exit code 6, and this script only translates
+(``todoist-args``), keeps a read-only copy for Day Desk (``todoist-save``),
+and keeps the timer, points, brief and shutdown as before. The mapping is in
+``todoist_map.py``.
+
 Exit codes: 0 ok, 2 bad input, 3 the file changed since you read it
-(``--if-sha``), 4 a list limit was hit, 5 not found.
+(``--if-sha``), 4 a list limit was hit, 5 not found, 6 tasks are in Todoist.
 
 Standard library only. Python 3.9 or later.
 """
@@ -30,6 +38,7 @@ import tempfile
 from pathlib import Path
 
 from plugin_config import option
+import todoist_map as tm
 
 LISTS = ("now", "today", "week", "later", "done", "dropped")
 PRIORITIES = ("high", "med", "low")
@@ -41,6 +50,12 @@ FIELD_ORDER = ("id", "title", "list", "priority", "due", "estimate", "actual",
 POINTS = {"high": 3, "med": 2, "low": 1}
 EVENT_POINTS = {"brief": 3, "shutdown": 3, "focus": 2}
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+BACKENDS = ("markdown", "todoist")
+# File commands that have no meaning when Todoist holds the tasks.
+TODOIST_REFUSES = ("add", "list", "show", "update", "move", "drop", "park", "resume")
+TODOIST_HINT = ("Tasks live in Todoist (task_backend is todoist). Use the Todoist connector: "
+                "find-tasks to read, add-tasks or update-tasks with the fields from "
+                "'tasks.py todoist-args', complete-tasks to finish. Never delete a task.")
 
 
 class Fail(Exception):
@@ -567,6 +582,8 @@ def cmd_move(store, args, now):
 
 
 def cmd_done(store, args, now):
+    if getattr(args, "backend", "markdown") == "todoist":
+        return cmd_done_todoist(store, args, now)
     task = store.find(args.id)
     f = task["fields"]
     if f["list"] == "done":
@@ -627,6 +644,8 @@ def cmd_resume(store, args, now):
 
 
 def cmd_archive(store, args, now):
+    if getattr(args, "backend", "markdown") == "todoist":
+        return {"archived": [], "note": "Todoist keeps completed tasks. Nothing to archive."}
     cutoff = now - dt.timedelta(days=args.days)
     moved = []
     for t in store.all():
@@ -724,11 +743,11 @@ def _focus_running(store, now):
     return data
 
 
-def _write_focus(store, task, minutes, now):
+def _write_focus(store, task, minutes, now, extra=None):
     store.state.mkdir(parents=True, exist_ok=True)
     data = {"task": task["fields"]["id"], "title": task["fields"].get("title"),
             "started_at": iso_min(now), "minutes": minutes,
-            "ends_at": iso_min(now + dt.timedelta(minutes=minutes))}
+            "ends_at": iso_min(now + dt.timedelta(minutes=minutes)), **(extra or {})}
     path = _focus_path(store)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
@@ -742,6 +761,8 @@ def cmd_focus_start(store, args, now):
     if running and not running["over"] and not args.replace:
         raise Fail(f"A focus session on {running['task']} runs until {running['ends_at'][11:]}. "
                    "End it first, or pass --replace.", code=4, session=running)
+    if getattr(args, "backend", "markdown") == "todoist":
+        return _focus_start_todoist(store, args, now)
     task = store.find(args.id)
     if task["fields"]["list"] in ("done", "dropped"):
         raise Fail("That task is already finished.")
@@ -770,6 +791,8 @@ def cmd_focus_end(store, args, now):
     else:
         # A forgotten timer should not record a whole afternoon.
         spent = max(0, min(int((now - started).total_seconds() // 60), planned + 30))
+    if running.get("backend") == "todoist":
+        return _focus_end_todoist(store, args, now, running, spent)
     task = store.find(running["task"])
     f = task["fields"]
     before = parse_minutes(f.get("actual")) if f.get("actual") else 0
@@ -891,6 +914,25 @@ def cmd_context(store, args, now):
     shut_files = sorted(p for p in shut_dir.glob("*.json") if p.stem < today.isoformat()) if shut_dir.is_dir() else []
     last_shut = _read_json(shut_files[-1]) if shut_files else None
 
+    base = {
+        "date": today.isoformat(),
+        "weekday": today.strftime("%a"),
+        "is_workday": today.weekday() < 5 and today.isoformat() not in off,
+        "is_monday": today.weekday() == 0,
+        "brief_today": today.isoformat() in briefs,
+        "last_brief": last_brief,
+        "workdays_missed": missed,
+        "catch_up": bool(missed is not None and missed >= 2),
+        "first_use": last_brief is None and not briefs,
+        "last_shutdown": {"date": shut_files[-1].stem, "first_step": last_shut.get("first_step"),
+                          "tonight": last_shut.get("tonight")} if last_shut else None,
+        "stats": cmd_stats(store, argparse.Namespace(date=None), now),
+        "files": {"rules": (store.vault / "assistant" / "email-rules.md").exists(),
+                  "profile": (store.vault / "assistant" / "profile.md").exists()},
+    }
+    if getattr(args, "backend", "markdown") == "todoist":
+        return {**base, **_todoist_context(store, now)}
+
     tasks = store.all()
     open_ = [t for t in tasks if t["fields"]["list"] not in ("done", "dropped")]
     week_end = today + dt.timedelta(days=6 - today.weekday())
@@ -903,27 +945,258 @@ def cmd_context(store, args, now):
 
     now_task = next((t for t in open_ if t["fields"]["list"] == "now"), None)
     return {
-        "date": today.isoformat(),
-        "weekday": today.strftime("%a"),
-        "is_workday": today.weekday() < 5 and today.isoformat() not in off,
-        "is_monday": today.weekday() == 0,
-        "brief_today": today.isoformat() in briefs,
-        "last_brief": last_brief,
-        "workdays_missed": missed,
-        "catch_up": bool(missed is not None and missed >= 2),
-        "first_use": last_brief is None and not briefs,
-        "last_shutdown": {"date": shut_files[-1].stem, "first_step": last_shut.get("first_step"),
-                          "tonight": last_shut.get("tonight")} if last_shut else None,
+        **base,
+        "backend": "markdown",
         "now": summary(now_task) if now_task else None,
         "today": [summary(t) for t in open_ if t["fields"]["list"] == "today"],
         "parked": [summary(t) for t in open_ if t["fields"].get("parked_at")],
         "overdue": [summary(t) for t in open_ if due(t) and due(t) < today],
         "due_this_week": [summary(t) for t in open_ if due(t) and today <= due(t) <= week_end],
         "counts": {k: sum(1 for t in tasks if t["fields"]["list"] == k) for k in LISTS},
-        "stats": cmd_stats(store, argparse.Namespace(date=None), now),
-        "files": {"rules": (store.vault / "assistant" / "email-rules.md").exists(),
-                  "profile": (store.vault / "assistant" / "profile.md").exists()},
     }
+
+
+# ---------------------------------------------------------- todoist ---------
+
+def _snapshot_path(store):
+    return store.state / "todoist.json"
+
+
+def _actuals_path(store):
+    return store.state / "todoist-actuals.json"
+
+
+def _write_state_json(store, path, data):
+    store.state.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def _snapshot(store, now):
+    """The last saved Todoist read, re-sorted for today, or None."""
+    data = _read_json(_snapshot_path(store))
+    if not isinstance(data, dict) or not isinstance(data.get("raw"), list):
+        return None
+    snap = tm.snapshot(data["raw"], now.date())
+    snap["as_of"] = data.get("as_of")
+    snap["stale"] = not str(data.get("as_of") or "").startswith(now.date().isoformat())
+    return snap
+
+
+def _todoist_context(store, now):
+    snap = _snapshot(store, now)
+    if not snap:
+        return {"backend": "todoist", "tasks_as_of": None, "now": None, "today": [], "parked": [],
+                "waiting": [], "overdue": [], "due_this_week": [], "counts": {},
+                "note": "Tasks are in Todoist. Read them with the connector; no copy is saved yet."}
+    week_end = now.date() + dt.timedelta(days=6 - now.date().weekday())
+    due_week = [t for t in snap["tasks"] if not t["waiting"] and t.get("due")
+                and now.date().isoformat() <= t["due"] <= week_end.isoformat()]
+    return {"backend": "todoist", "tasks_as_of": snap["as_of"], "tasks_stale": snap["stale"],
+            "now": snap["now"], "today": snap["today"], "parked": snap["parked"],
+            "waiting": snap["waiting"], "overdue": snap["overdue"], "due_this_week": due_week,
+            "counts": snap["counts"], "today_used": snap["today_used"], "problems": snap["problems"],
+            "note": "Tasks are in Todoist. This is the copy saved at tasks_as_of; read Todoist "
+                    "again before you change anything."}
+
+
+def cmd_backend(store, args, now):
+    out = {"backend": args.backend, "labels": {"now": tm.LABEL_NOW, "parked": tm.LABEL_PARKED,
+                                               "waiting": tm.LABEL_WAITING},
+           "today_cap": TODAY_CAP, "park_cap": PARK_CAP}
+    if args.backend == "todoist":
+        out["note"] = TODOIST_HINT
+    return out
+
+
+def cmd_todoist_save(store, args, now):
+    try:
+        data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Fail(f"Cannot read Todoist JSON from {args.file}: {e}")
+    raw = tm.extract_tasks(data)
+    if not raw and data not in ([], {"tasks": []}):
+        raise Fail("No tasks found in that file. Save the find-tasks result as it came back.")
+    if args.merge:
+        old = _read_json(_snapshot_path(store)) or {}
+        ids = {str(t.get("id")) for t in raw}
+        raw = raw + [t for t in old.get("raw") or [] if str(t.get("id")) not in ids]
+    # Keep only what the lists need; no comments, no collaborator data.
+    keep = ("id", "content", "description", "due", "dueDate", "priority", "duration", "labels",
+            "projectId", "url", "checked", "isCompleted")
+    raw = [{k: t[k] for k in keep if k in t} for t in raw if isinstance(t, dict)]
+    _write_state_json(store, _snapshot_path(store), {"as_of": iso_min(now), "raw": raw})
+    snap = tm.snapshot(raw, now.date())
+    snap["as_of"] = iso_min(now)
+    return snap
+
+
+def cmd_todoist_get(store, args, now):
+    snap = _snapshot(store, now)
+    if not snap:
+        raise Fail("No Todoist copy is saved yet. Read Todoist and run todoist-save.", code=5)
+    return snap
+
+
+def cmd_todoist_args(store, args, now):
+    """Fields for add-tasks or update-tasks, with the Now, Today and park limits applied."""
+    today = now.date()
+    f = fields_from_args(args, now) if (args.parse or args.title or args.due or args.estimate
+                                        or args.priority or args.tags) else {}
+    list_name = args.list or (f.get("list") if args.parse else None)
+    snap = None
+    try:
+        snap = _snapshot(store, now) if store else None
+    except Fail:
+        snap = None
+    cur = None
+    if args.id and snap:
+        cur = next((t for t in snap["tasks"] if t["id"] == str(args.id)), None)
+    labels = [l.strip() for l in args.labels.split(",") if l.strip()] if args.labels is not None \
+        else (cur["labels"] if cur else [])
+    description = args.current_description if args.current_description is not None \
+        else (cur["description"] if cur else None)
+    if not args.id and not f.get("title"):
+        raise Fail("A new task needs a title (--title or --parse).")
+    if not args.id and list_name is None and not f.get("due"):
+        list_name = "week"            # capture never clutters Today
+    if f.get("due") and list_name in ("now", "today", "week", "later") and not args.list:
+        list_name = None              # quick-add picked it from the day; the day wins
+    notes = read_body(args)
+    entry = tm.task_args(
+        today, title=f.get("title"), list_name=list_name, priority=f.get("priority"),
+        due=args.due or (f.get("due") if not args.list else None),
+        estimate_min=parse_minutes(f.get("estimate")) if f.get("estimate") else None,
+        first_step=f.get("first_step"), source=f.get("source"), notes=notes,
+        next_step=f.get("next_step"), labels=labels, current_description=description,
+        parked=True if args.park else False if args.unpark else None,
+        waiting=True if args.waiting else False if args.not_waiting else None,
+        for_update=bool(args.id), tags=f.get("tags") if args.parse or args.tags else None)
+    also, notes_out = [], []
+    checked = snap["as_of"] if snap and not snap["stale"] else None
+    lands = list_name if list_name else (
+        "today" if f.get("due") and f["due"] <= today.isoformat() else None)
+    if checked and lands in ("now", "today"):
+        in_today = cur is not None and cur["list"] in ("now", "today") and not cur["waiting"]
+        if not in_today and snap["today_used"] >= TODAY_CAP:
+            raise Fail(f"Today is full ({TODAY_CAP}) as of {checked[11:]}. Move something out first, "
+                       "or put this one in This week. Read Todoist again if that changed.", code=4)
+    if checked and args.park:
+        others = [t for t in snap["parked"] if t["id"] != str(args.id)]
+        if len(others) >= PARK_CAP:
+            raise Fail(f"{PARK_CAP} tasks are already parked. Resume one before you park another.",
+                       code=4, parked=[t["id"] for t in others])
+    if lands == "now" and snap:
+        for t in snap["tasks"]:
+            if tm.LABEL_NOW in t["labels"] and t["id"] != str(args.id or ""):
+                also.append({"id": t["id"], "labels": [l for l in t["labels"] if l != tm.LABEL_NOW]})
+                notes_out.append(f"{t['title']} moves from Now to Today.")
+    if args.id:
+        entry = {"id": str(args.id), **entry}
+    if not checked:
+        notes_out.append("Limits not checked: no Todoist copy from today. Run todoist-save on a fresh read first.")
+    return {"tool": "update-tasks" if args.id else "add-tasks", "tasks": [entry],
+            "also_update": also, "checked_against": checked, "note": " ".join(notes_out) or None}
+
+
+def _actuals(store):
+    data = _read_json(_actuals_path(store))
+    return data if isinstance(data, dict) else {}
+
+
+def _add_actual(store, tid, minutes):
+    data = _actuals(store)
+    data[str(tid)] = int(data.get(str(tid)) or 0) + int(minutes or 0)
+    _write_state_json(store, _actuals_path(store), data)
+    return data[str(tid)]
+
+
+def _snap_task(store, now, tid):
+    snap = _snapshot(store, now)
+    if not snap:
+        return None, None
+    return snap, next((t for t in snap["tasks"] if t["id"] == str(tid)), None)
+
+
+def _suggest_now_todoist(snap, done_id):
+    """The Now task if another one holds the label, else the top Today task."""
+    if not snap:
+        return None
+    if snap["now"] and snap["now"]["id"] != str(done_id):
+        return snap["now"]
+    rest = [t for t in snap["today"] if t["id"] != str(done_id) and not t["parked"]]
+    prio = {"high": 0, "med": 1, "low": 2}
+    rest.sort(key=lambda t: (prio.get(t["priority"], 1), t.get("due") or "9999"))
+    return rest[0] if rest else None
+
+
+def cmd_done_todoist(store, args, now):
+    """Log points for a task finished in Todoist. complete-tasks does the finishing."""
+    tid = str(args.id)
+    already = any(e.get("event") == "done" and str(e.get("task")) == tid
+                  and e.get("ts", "").startswith(now.date().isoformat()) for e in store.events())
+    snap, cur = _snap_task(store, now, tid)
+    p = tm.priority_to_p(getattr(args, "priority", None)) or (cur["p"] if cur else "p2")
+    est = parse_minutes(args.estimate) if getattr(args, "estimate", None) else (cur or {}).get("estimate_min")
+    if args.actual:
+        act = parse_minutes(args.actual)
+    else:
+        act = _actuals(store).get(tid) or None
+    title = getattr(args, "title", None) or (cur or {}).get("title")
+    if already:
+        return {"task": {"id": tid, "title": title}, "points": 0, "note": "Already logged today.",
+                "complete": tid}
+    pts = tm.POINTS_P.get(p, 2)
+    store.log("done", now, task=tid, title=title, points=pts, estimate_min=est, actual_min=act,
+              backend="todoist")
+    data = _actuals(store)
+    if tid in data:
+        data.pop(tid)
+        _write_state_json(store, _actuals_path(store), data)
+    return {"task": {"id": tid, "title": title, "priority": tm.FROM_P.get(p)}, "points": pts,
+            "complete": tid, "suggest_now": _suggest_now_todoist(snap, tid),
+            "note": "Points logged. Finish it in Todoist with complete-tasks if you have not."}
+
+
+def _focus_start_todoist(store, args, now):
+    tid = str(args.id)
+    snap, cur = _snap_task(store, now, tid)
+    title = args.title or (cur or {}).get("title")
+    if not title:
+        raise Fail("Give the task's title with --title; no saved Todoist copy has that id.")
+    minutes = parse_minutes(args.minutes) or 25
+    task = {"fields": {"id": tid, "title": title}}
+    session = _write_focus(store, task, minutes, now, extra={"backend": "todoist"})
+    make_now = None
+    if not cur or cur["list"] != "now":
+        make_now = cmd_todoist_args(store, argparse.Namespace(
+            id=tid, list="now", parse=None, title=None, due=None, estimate=None, priority=None,
+            tags=None, first_step=None, next_step=None, source=None, notes=None, body_file=None,
+            labels=None, current_description=None, park=False, unpark=bool(cur and cur["parked"]),
+            waiting=False, not_waiting=False), now)
+    return {"session": session, "demoted": None, "make_now": make_now}
+
+
+def _focus_end_todoist(store, args, now, running, spent):
+    tid = str(running["task"])
+    total = _add_actual(store, tid, spent)
+    pts = EVENT_POINTS["focus"] if spent >= 10 else 0
+    store.log("focus", now, task=tid, minutes=spent, points=pts, backend="todoist")
+    _focus_path(store).unlink(missing_ok=True)
+    out = {"task": {"id": tid, "title": running.get("title")}, "spent_min": spent, "actual_min": total,
+           "points": pts, "result": args.result}
+    if args.result == "done":
+        done = cmd_done_todoist(store, argparse.Namespace(id=tid, actual=None, priority=None,
+                                                          estimate=None, title=running.get("title")), now)
+        out.update(points=pts + done["points"], suggest_now=done.get("suggest_now"),
+                   complete=tid, note="Finish it in Todoist with complete-tasks.")
+    elif args.result == "more":
+        task = {"fields": {"id": tid, "title": running.get("title")}}
+        out["session"] = _write_focus(store, task, parse_minutes(args.more) or 15, now,
+                                      extra={"backend": "todoist"})
+    return out
 
 
 # -------------------------------------------------------------- cli ---------
@@ -933,6 +1206,8 @@ def build_parser():
     p.add_argument("--vault", default=option("notes_vault_path"),
                    help="Notes folder. Default: the notes_vault_path plugin setting.")
     p.add_argument("--now", help="Pretend the time is this ISO value (tests).")
+    p.add_argument("--backend", choices=BACKENDS, default=None,
+                   help="Where tasks live. Default: the task_backend plugin setting, else markdown.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init", help="Create tasks/, assistant/ rules and profile files if missing.")
@@ -971,9 +1246,12 @@ def build_parser():
     mv = sub.add_parser("move", help="Move a task to another list.")
     mv.add_argument("id")
     mv.add_argument("list", choices=LISTS)
-    dn = sub.add_parser("done", help="Mark a task done and log its points.")
+    dn = sub.add_parser("done", help="Mark a task done and log its points. In Todoist mode: log only.")
     dn.add_argument("id")
     dn.add_argument("--actual", help="Time it really took, e.g. 50m")
+    dn.add_argument("--priority", help="Todoist mode: high, med, low or p1 to p4")
+    dn.add_argument("--estimate", help="Todoist mode: the task's duration, e.g. 30m")
+    dn.add_argument("--title", help="Todoist mode: the task's title, for the log")
     dr = sub.add_parser("drop", help="Drop a task. The file stays on disk.")
     dr.add_argument("id")
     pk = sub.add_parser("park", help="Save your place in a task before you switch.")
@@ -1002,12 +1280,28 @@ def build_parser():
     fs = sub.add_parser("focus-start", help="Start a focus timer on a task; it becomes the Now task.")
     fs.add_argument("id")
     fs.add_argument("--minutes", default="25m")
+    fs.add_argument("--title", help="Todoist mode: the task's title when no saved copy has it")
     fs.add_argument("--replace", action="store_true", help="End a running session without logging it")
     sub.add_parser("focus-status", help="Is a focus timer running, and how long is left.")
     fe = sub.add_parser("focus-end", help="End the focus timer: done, more, stuck or stopped.")
     fe.add_argument("--result", choices=("done", "more", "stuck", "stopped"), default="stopped")
     fe.add_argument("--minutes", help="Time really spent; default is the clock")
     fe.add_argument("--more", default="15m", help="Length of the next session with --result more")
+    sub.add_parser("backend", help="Where tasks live (markdown or todoist), the labels and the limits.")
+    ta = sub.add_parser("todoist-args", help="Todoist mode: the add-tasks or update-tasks fields for a change.")
+    ta.add_argument("--id", help="Update this Todoist task; leave out to add a new one")
+    task_fields(ta, add=True)
+    ta.add_argument("--labels", help="The task's current labels, comma-separated (default: the saved copy)")
+    ta.add_argument("--current-description", dest="current_description",
+                    help="The task's current description (default: the saved copy)")
+    ta.add_argument("--park", action="store_true", help="Add the parked label (at most three)")
+    ta.add_argument("--unpark", action="store_true", help="Remove the parked label")
+    ta.add_argument("--waiting", action="store_true", help="Add the waiting label")
+    ta.add_argument("--not-waiting", dest="not_waiting", action="store_true", help="Remove the waiting label")
+    tsv = sub.add_parser("todoist-save", help="Todoist mode: save a find-tasks result for Day Desk; prints the lists.")
+    tsv.add_argument("file")
+    tsv.add_argument("--merge", action="store_true", help="Add to the saved copy instead of replacing it")
+    sub.add_parser("todoist-get", help="Todoist mode: the saved copy, sorted into lists for today.")
     return p
 
 
@@ -1017,14 +1311,34 @@ COMMANDS = {"init": cmd_init, "add": cmd_add, "parse": cmd_parse, "list": cmd_li
             "context": cmd_context, "brief-save": cmd_brief_save, "brief-get": cmd_brief_get,
             "shutdown-save": cmd_shutdown_save, "focus-start": cmd_focus_start,
             "focus-status": cmd_focus_status, "focus-end": cmd_focus_end,
-            "schedule-save": cmd_schedule_save}
+            "schedule-save": cmd_schedule_save, "backend": cmd_backend,
+            "todoist-args": cmd_todoist_args, "todoist-save": cmd_todoist_save,
+            "todoist-get": cmd_todoist_get}
+
+
+def backend_of(value):
+    b = (value or option("task_backend") or "markdown").strip().lower()
+    if b not in BACKENDS:
+        raise Fail(f"task_backend must be markdown or todoist, not '{b}'.")
+    return b
 
 
 def run(argv):
     args = build_parser().parse_args(argv)
+    args.backend = backend_of(args.backend)
     now = now_of(args)
     if args.cmd == "parse":
         return cmd_parse(None, args, now)
+    if args.cmd == "backend":
+        return cmd_backend(None, args, now)
+    if args.backend == "todoist" and args.cmd in TODOIST_REFUSES:
+        raise Fail(TODOIST_HINT, code=6, backend="todoist")
+    if args.cmd == "todoist-args":
+        try:
+            store = Store(args.vault)
+        except Fail:
+            store = None          # no notes folder: translate without the limit check
+        return cmd_todoist_args(store, args, now)
     return COMMANDS[args.cmd](Store(args.vault), args, now)
 
 

@@ -1,8 +1,8 @@
 {
   "name": "executive-assistant",
   "displayName": "Executive Assistant",
-  "version": "8.2.0",
-  "description": "ADHD-friendly executive assistant: a morning brief that remembers your email rules and plans the week, focus sessions with check-ins, an end-of-day shutdown, markdown tasks, and Day Desk, a local dashboard with chat. Gmail and Calendar via the claude.ai Google connectors, plus Slack, Jira, Linear and your notes folder.",
+  "version": "8.3.0",
+  "description": "ADHD-friendly executive assistant: a morning brief that remembers your email rules and plans the week, focus sessions with check-ins, an end-of-day shutdown, tasks in markdown or Todoist, and Day Desk, a local dashboard with chat. Gmail and Calendar via the claude.ai Google connectors, plus Slack, Jira, Linear and your notes folder.",
   "author": {
     "name": "Jay Stacey"
   },
@@ -21,13 +21,20 @@
     "personal-assistant",
     "time-management",
     "markdown",
-    "notes"
+    "notes",
+    "todoist"
   ],
   "userConfig": {
     "notes_vault_path": {
       "type": "directory",
       "title": "Notes vault path",
       "description": "Root folder of your markdown notes. Leave empty to disable notes."
+    },
+    "task_backend": {
+      "type": "string",
+      "title": "Task store",
+      "description": "Where your tasks live: 'markdown' (default) keeps them as files in the notes folder; 'todoist' uses the claude.ai Todoist connector.",
+      "default": "markdown"
     },
     "timezone": {
       "type": "string",

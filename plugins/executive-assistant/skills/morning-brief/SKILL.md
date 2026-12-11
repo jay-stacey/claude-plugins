@@ -33,6 +33,17 @@ R="python ${CLAUDE_PLUGIN_ROOT}/scripts/email_rules.py"
 P="python ${CLAUDE_PLUGIN_ROOT}/scripts/priority.py"
 ```
 
+**Where tasks live.** Run `$T backend`. If it says `todoist`, follow
+`${CLAUDE_PLUGIN_ROOT}/skills/tasks/references/todoist.md` for every task read and write in this skill.
+These steps change:
+
+- Phase 3.1: "every open task from `$T list`" becomes the Read steps in the
+  reference, and its `todoist-save` output.
+- Phase 3.3: `$T add ... --source` pointer tasks become `$T todoist-args`
+  plus `add-tasks`, after a `find-tasks` `searchText` duplicate check on the
+  source. `$T move <id> now|today` becomes `$T todoist-args --id <id> --list
+  now|today` plus `update-tasks`. Exit 4 still means a limit.
+
 Data shapes are in `${CLAUDE_PLUGIN_ROOT}/docs/brief-contract.md`. Read it once
 before merging.
 
@@ -227,6 +238,8 @@ after a clear yes.
 
 ## Safety
 
+- In Todoist mode, finish tasks with `complete-tasks`; never delete a task
+  (never call `delete-object`).
 - Trash is fine because Gmail keeps it 30 days. Never delete mail for good,
   never send, reply or forward, never call `delete_*` or `mark_*_spam`.
 - Drafts are allowed and expected: Gmail drafts and Slack drafts the user

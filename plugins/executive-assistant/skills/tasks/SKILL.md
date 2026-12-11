@@ -1,6 +1,6 @@
 ---
 name: tasks
-description: Add, list, change, finish, park and resume the user's tasks, which are markdown files in the notes folder. Use when the user asks to add or capture a task, asks what is on their list or what to do next, marks something done, moves a task to another day, or parks a task before switching. Other skills use it for every task read and write.
+description: Add, list, change, finish, park and resume the user's tasks, which are markdown files in the notes folder, or Todoist when the task_backend setting is todoist. Use when the user asks to add or capture a task, asks what is on their list or what to do next, marks something done, moves a task to another day, or parks a task before switching. Other skills use it for every task read and write.
 when_to_use: Trigger phrases include "add a task", "remind me to", "put X on my list", "what's next", "what's on today", "I finished X", "move X to Friday", "park this", "where was I", "pick up where I left off".
 argument-hint: "[add <text> | list | done <id> | park <id> | resume <id>]"
 allowed-tools: Bash, Read
@@ -22,6 +22,25 @@ $T init                 # first use: creates tasks/ and assistant/ files
 The vault comes from `CLAUDE_PLUGIN_OPTION_NOTES_VAULT_PATH`. If the script
 says no notes folder is set, tell the user to run
 `/plugin configure executive-assistant@personal-plugins`, and stop.
+
+## Todoist mode
+
+Run `$T backend` first. When it says `todoist` (the `task_backend` plugin
+setting), the tasks live in Todoist through the claude.ai Todoist connector
+and everything above that reads or writes task files does not apply. Follow
+`${CLAUDE_PLUGIN_ROOT}/skills/tasks/references/todoist.md` for every task read and write. In short:
+
+- `add`, `list`, `show`, `update`, `move`, `drop`, `park` and `resume` exit
+  with code 6. Use the connector instead.
+- Read: `find-tasks-by-date` plus `find-tasks`, then `$T todoist-save <file>`.
+  Its output holds the lists.
+- Write: `$T todoist-args ...` builds the change. Send its `tasks` and
+  `also_update` to `add-tasks` or `update-tasks`. Exit 4 is the same limit.
+- Done: `complete-tasks`, then `$T done <id>` to log the points.
+- Park adds a "Next step: ..." comment with `add-comments`
+  (`notifyUsers: ["none"]`).
+- `context`, `stats`, `focus-*`, `brief-*` and `shutdown-save` work as before.
+- Never delete a task and never call `delete-object`.
 
 ## Lists and limits
 

@@ -62,6 +62,7 @@
     seenNudges: new Set(), nudgeToasts: new Map(), madeFu: new Set(), fuList: [], pendingList: [],
     checkinFor: null, layer: null, lastFocus: null, dragging: false, tlScrolled: false,
     schedPending: false, schedPollUntil: 0, pendingRender: false,
+    readOnly: false, taskMeta: {}, taskPending: false, taskPollUntil: 0,
   };
   const ctx = () => (S.state && S.state.context && typeof S.state.context === 'object' ? S.state.context : {});
   const stats = () => ctx().stats || {};
@@ -138,7 +139,11 @@
       try {
         const [st, tl] = await Promise.all([api('/api/state'), api('/api/tasks?lists=now,today,week,later,done')]);
         S.state = st || {};
-        S.tasks = (tl && Array.isArray(tl.tasks)) ? tl.tasks : [];
+        S.readOnly = !!(tl && tl.read_only);
+        S.taskMeta = tl || {};
+        // Todoist tasks carry parked as a flag, with no parked time.
+        S.tasks = ((tl && Array.isArray(tl.tasks)) ? tl.tasks : []).map(t => (t.parked && !t.parked_at ? { ...t, parked_at: 'parked' } : t));
+        if (S.taskPending && S.taskMeta.refreshing) S.taskPending = false;
         S.counts = (tl && tl.counts) || {};
         S.todayCap = (tl && tl.today_cap) || 5;
         S.todayUsed = tl && typeof tl.today_used === 'number' ? tl.today_used : inList('now').length + inList('today').length;
@@ -341,7 +346,7 @@
     const est = estOf(t);
     const src = srcLabel(t.source);
     return `<li class="trow"><button class="check" type="button" data-act="done" data-id="${esc(t.id)}" aria-label="Mark done: ${esc(t.title)}"></button>
-      <button class="title" type="button" data-act="edit" data-id="${esc(t.id)}">${prioDot(t.priority)}${esc(t.title)}${src || t.parked_at ? `<small>${t.parked_at ? `parked at ${esc(timeOf(t.parked_at))}${src ? ' · ' : ''}` : ''}${esc(src)}</small>` : ''}</button>
+      <button class="title" type="button" data-act="edit" data-id="${esc(t.id)}">${prioDot(t.priority)}${esc(t.title)}${src || t.parked_at ? `<small>${t.parked_at ? `${timeOf(t.parked_at) ? `parked at ${esc(timeOf(t.parked_at))}` : 'parked'}${src ? ' · ' : ''}` : ''}${esc(src)}</small>` : ''}</button>
       <div class="meta-r">${est ? `<span class="mono">${est}m</span>` : ''}${dueTag(t)}<button class="btn small ghost" type="button" data-act="make-now" data-id="${esc(t.id)}">Make Now</button></div></li>`;
   }
 
@@ -481,7 +486,7 @@
     else if (up.length) nowHtml = `<article class="panel hello"><h2>No Now task.</h2><p>Pick one from Up next with Make Now. One thing at a time.</p></article>`;
     else nowHtml = `<article class="panel hello"><h2>Nothing planned yet.</h2><p>Add a task, or ask the assistant what to do first.</p>
       <div class="now-actions"><button class="btn primary" type="button" data-act="go-add">Add a task</button><button class="btn" type="button" data-act="chat-ask" data-text="What should I do next?">What should I do next?</button></div></article>`;
-    const parkedHtml = parked.map(t => `<div class="resume"><div><div class="label">Parked at ${esc(timeOf(t.parked_at))}</div><b>${esc(t.title)}</b>${t.next_step ? `<p>Next: ${esc(t.next_step)}</p>` : ''}</div><button class="btn small" type="button" data-act="resume" data-id="${esc(t.id)}">Resume</button></div>`).join('');
+    const parkedHtml = parked.map(t => `<div class="resume"><div><div class="label">${timeOf(t.parked_at) ? `Parked at ${esc(timeOf(t.parked_at))}` : 'Parked'}</div><b>${esc(t.title)}</b>${t.next_step ? `<p>Next: ${esc(t.next_step)}</p>` : ''}</div><button class="btn small" type="button" data-act="resume" data-id="${esc(t.id)}">Resume</button></div>`).join('');
     const pts = +stats().points_today || 0;
     const html = `<div class="grid-today">
       <div class="col">
@@ -489,6 +494,7 @@
         ${parkedHtml}
         <section class="panel" aria-labelledby="upHead">
           <div class="panel-head"><h2 id="upHead">Up next</h2><span class="meta">${S.todayUsed} of ${S.todayCap} for today</span></div>
+          ${todoistBanner()}
           <ul class="tlist">${up.map(taskRow).join('') || `<li class="empty">${n ? 'Nothing else today. Good place to be.' : 'Today is empty. Pull something in from This week on the Tasks board.'}</li>`}</ul>
         </section>
         <section class="panel" aria-labelledby="doneHead">
@@ -511,6 +517,48 @@
     }
   }
 
+  // ------------------------------------------------------------ todoist ----
+  // When task_backend is todoist, Day Desk cannot reach Todoist itself. It
+  // shows the copy the assistant last saved and sends every change to the chat.
+  function todoistBanner() {
+    if (!S.readOnly) return '';
+    const m = S.taskMeta || {};
+    const refreshing = !!m.refreshing || S.taskPending;
+    let line;
+    if (refreshing) line = `<span class="spin" aria-hidden="true"></span><span>Reading Todoist…</span>`;
+    else if (!m.as_of) line = `<span>No Todoist read saved yet.</span> <button class="linkish" type="button" data-act="tasks-refresh">Read Todoist now</button>`;
+    else {
+      const when = String(m.as_of).slice(0, 10) === today() ? timeOf(m.as_of) : `${dueLabel(String(m.as_of).slice(0, 10)).replace(/^overdue, /, '')} ${timeOf(m.as_of)}`;
+      line = `<span class="${m.stale ? 'old' : ''}">Tasks from Todoist, as of ${esc(when)}</span> · <button class="linkish" type="button" data-act="tasks-refresh">Refresh</button>`;
+    }
+    const err = !refreshing && m.refresh_error ? `<br><span class="old" role="status">Refresh failed: ${esc(m.refresh_error)}</span>` : '';
+    const probs = (m.problems || []).map(p => `<br><span class="warnline">${esc(p)}</span>`).join('');
+    return `<p class="meta todoist-note" role="note">${line}${err}<br>Your tasks are in Todoist, so this list is read-only. Buttons here ask the chat to make the change.${probs}</p>`;
+  }
+  function taskName(id) { const t = byId(id); return t ? `"${t.title}" (Todoist task ${id})` : `Todoist task ${id}`; }
+  async function refreshTasks() {
+    S.taskPending = true;
+    renderAll();
+    try {
+      await post('/api/tasks/refresh');
+      S.taskPollUntil = Date.now() + 180000;
+      pollTasks();
+    } catch (e) {
+      S.taskPending = false;
+      renderAll();
+      if (e.status !== 403) toast('Refresh failed', e.message, { kind: 'bad' });
+    }
+  }
+  function pollTasks() {
+    setTimeout(async () => {
+      await refresh();
+      const busy = !!(S.taskMeta && S.taskMeta.refreshing);
+      if (busy) S.taskPending = false;
+      if ((busy || S.taskPending) && Date.now() < S.taskPollUntil) pollTasks();
+      else if (S.taskPending) { S.taskPending = false; renderAll(); }
+    }, 4000);
+  }
+
   // ------------------------------------------------------------ task actions
   async function act(fn, okMsg) {
     try { const r = await fn(); if (okMsg) okMsg(r); return r; }
@@ -519,6 +567,7 @@
   }
   function completeTask(id) {
     const t = byId(id);
+    if (S.readOnly) { sendChat(`I finished ${taskName(id)}. Complete it in Todoist and log the points.`); return Promise.resolve(null); }
     return act(() => post(`/api/tasks/${enc(id)}/done`), r => {
       const pts = r && r.points ? `+${r.points} points` : 'Done';
       const nx = r && r.suggest_now;
@@ -527,6 +576,7 @@
     });
   }
   function moveTask(id, list) {
+    if (S.readOnly) { sendChat(list === 'now' ? `Make ${taskName(id)} my Now task.` : `Move ${taskName(id)} to ${LISTNAME[list] || list}.`); return Promise.resolve(null); }
     return act(() => post(`/api/tasks/${enc(id)}/move`, { list }), r => {
       if (list === 'done') toast(r && r.points ? `+${r.points} points` : 'Done', `Done: ${(r && r.task && r.task.title) || 'task'}.`);
       else if (r && r.demoted) { const d = byId(r.demoted); toast('Moved', `${d ? d.title : r.demoted} moved from Now to Today.`); }
@@ -546,7 +596,7 @@
     if (!S.loaded) { patch(el, '<div class="panel"><div class="empty">Loading tasks…</div></div>'); return; }
     const cols = [['today', 'Today'], ['week', 'This week'], ['later', 'Later'], ['done', 'Done']];
     const full = S.todayUsed >= S.todayCap;
-    const html = `<div class="board">${cols.map(([k, label]) => {
+    const html = `${S.readOnly ? `<div class="panel">${todoistBanner()}</div>` : ''}<div class="board">${cols.map(([k, label]) => {
       let items = k === 'today' ? [...inList('now'), ...inList('today')] : inList(k);
       if (k === 'done') items = items.slice().sort((a, b) => String(b.done_at || '').localeCompare(String(a.done_at || '')));
       const cap = k === 'today' ? `<span class="cap${full ? ' full' : ''}">${S.todayUsed} of ${S.todayCap}</span>` : `<span class="cap">${items.length}</span>`;
@@ -591,6 +641,7 @@
     const qa = $('#qa');
     const text = qa.value.trim();
     if (!text) { qa.focus(); return; }
+    if (S.readOnly) { qa.value = ''; sendChat(`Add a task to Todoist: ${text}`); return; }
     try {
       const r = await post('/api/tasks', { parse: text });
       const t = (r && r.task) || {};
@@ -610,6 +661,7 @@
     board.addEventListener('dragstart', e => {
       const c = e.target.closest && e.target.closest('.card');
       if (!c) return;
+      if (S.readOnly) { e.preventDefault(); return; }
       S.dragging = true;
       c.classList.add('dragging');
       e.dataTransfer.effectAllowed = 'move';
@@ -1205,7 +1257,10 @@
         S.state.focus = { running: false, session: null };
         closeLayer();
         const spent = r && typeof r.spent_min === 'number' ? `${r.spent_min} minutes logged.` : '';
-        if (result === 'done') {
+        if (result === 'done' && S.readOnly && r && r.complete) {
+          toast(r.points ? `+${r.points} points` : 'Done', `Points logged for ${title}. Asking the chat to complete it in Todoist.`);
+          sendChat(`I finished ${taskName(r.complete)} in a focus session. The points are logged. Complete it in Todoist.`);
+        } else if (result === 'done') {
           const nx = r && r.suggest_now;
           toast(r && r.points ? `+${r.points} points` : 'Done', `Done: ${title}.${nx && nx.title ? ` Next up: ${nx.title}.` : ''}`,
             nx && nx.id ? { actions: [{ label: 'Make it Now', fn: () => moveTask(nx.id, 'now') }] } : {});
@@ -1249,6 +1304,11 @@
     return out;
   }
   function openShutdown() {
+    if (S.readOnly) {
+      toast('Close the day in the chat', 'Your tasks are in Todoist, which Day Desk cannot change. The chat will walk you through the shutdown.');
+      prefillChat('Help me close the day. ');
+      return;
+    }
     SD = { step: 0, checks: {}, done: [], triage: {}, dump: '', dumpCount: 0, first: '', firstTask: '', firstTouched: false, tonight: 'no', tonightTask: '', tonightEnd: '20:30', busy: false, err: '', result: null };
     drawShutdown();
   }
@@ -1473,12 +1533,16 @@
         if (el.classList.contains('check')) el.classList.add('on');
         completeTask(id); break;
       }
-      case 'edit': openDrawer(id); break;
+      case 'edit': {
+        if (S.readOnly) { const t = byId(id); const u = t && safeUrl(t.url); if (u) window.open(u, '_blank', 'noopener'); else toast('Open it in Todoist', 'Day Desk shows Todoist tasks read-only.'); break; }
+        openDrawer(id); break;
+      }
+      case 'tasks-refresh': refreshTasks(); break;
       case 'make-now': moveTask(id, 'now'); break;
       case 'breakdown': sendChat(`Break ${id} into a smaller first step`); break;
       case 'park-open': { const t = byId(id); S.parkFor = id; S.parkText = (t && (t.next_step || t.first_step)) || ''; renderToday(); const i = $('#parkNext'); if (i) { i.focus(); i.select(); } break; }
       case 'park-cancel': S.parkFor = null; renderToday(); break;
-      case 'resume': act(() => post(`/api/tasks/${enc(id)}/resume`), r => { const d = r && r.demoted ? byId(r.demoted) : null; toast('Back on it', `${(r && r.task && r.task.title) || 'Task'} is your Now task again.${d ? ` ${d.title} moved to Today.` : ''}`); }); break;
+      case 'resume': if (S.readOnly) { sendChat(`Resume ${taskName(id)} and make it my Now task.`); break; } act(() => post(`/api/tasks/${enc(id)}/resume`), r => { const d = r && r.demoted ? byId(r.demoted) : null; toast('Back on it', `${(r && r.task && r.task.title) || 'Task'} is your Now task again.${d ? ` ${d.title} moved to Today.` : ''}`); }); break;
       case 'len': S.focusLen = +el.dataset.len || 25; renderToday(); break;
       case 'focus-open': startFocus(id); break;
       case 'checkin': drawCheckin(); break;
@@ -1517,6 +1581,10 @@
     const u = safeUrl(f.url);
     if (u) body.source = u;
     S.madeFu.add(f.text);
+    if (S.readOnly) {
+      sendChat(`Add a follow-up task to Todoist: ${f.text}${body.due ? `, due ${body.due}` : ''}${body.source ? `. Source: ${body.source}` : ''}`);
+      return;
+    }
     const r = await act(() => post('/api/tasks', body), res => {
       const t = (res && res.task) || {};
       toast('Task added', `"${f.text}" is in ${LISTNAME[t.list] || 'your list'}.${res && res.note ? ' ' + res.note : ''}`);
@@ -1588,6 +1656,7 @@
         const id = f.dataset.id, next = ($('#parkNext').value || '').trim();
         S.parkFor = null;
         document.activeElement.blur();
+        if (S.readOnly) { sendChat(`Park ${taskName(id)}.${next ? ` Next step: ${next}` : ''}`); return; }
         act(() => post(`/api/tasks/${enc(id)}/park`, next ? { next } : {}), r => toast('Parked', `Saved your place in "${(r && r.task && r.task.title) || 'the task'}".`));
       }
     });

@@ -22,6 +22,21 @@ every question short. Never scold for what did not get done.
 T="python ${CLAUDE_PLUGIN_ROOT}/scripts/tasks.py"
 ```
 
+**Where tasks live.** Run `$T backend`. If it says `todoist`, follow
+`${CLAUDE_PLUGIN_ROOT}/skills/tasks/references/todoist.md` for every task read and write in this
+skill. These steps change:
+
+- Step 1: `$T list --all` becomes the Read steps. Tasks finished today come
+  from `find-completed-tasks`. Marking done is `complete-tasks`, then
+  `$T done <id>`.
+- Step 2: `$T update <id> --due <date>` becomes `$T todoist-args --id <id>
+  --due <date>` plus `update-tasks`. `$T move <id> week|later` becomes
+  `todoist-args --id <id> --list week|later`. Todoist has no `slipped`
+  count, so skip the slip question.
+- Step 3: `$T add --parse` becomes `$T todoist-args --parse "<line>"` plus
+  `add-tasks`.
+- Step 6: `shutdown-save` is unchanged. `$T archive` is a no-op; skip it.
+
 Flags: `--quick` skips step 3 (brain dump) and the evidence search.
 `--dry-run` asks the questions but writes nothing, and says what it would
 have saved.
@@ -126,6 +141,8 @@ the last line.
 
 ## Safety
 
-Everything here changes only the user's own task files, notes and in-session
-reminders. It never changes Linear, Jira, Slack or email. The stop reminder is
+Everything here changes only the user's own tasks, notes and in-session
+reminders. It never changes Linear, Jira, Slack or email. In Todoist mode,
+finish tasks with `complete-tasks`; never delete a task (never call
+`delete-object`). The stop reminder is
 a one-time job inside this session, not a lasting schedule.
