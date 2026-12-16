@@ -136,7 +136,8 @@ Commit titles follow `<plugin> <version>: <what changed>` or
   every skill follows. Day Desk shows a read-only copy saved by `todoist-save`. Its tests: `python -m unittest discover -s plugins/executive-assistant/tests`.
 - Email rules and the user profile live in `{vault}/assistant/` (templates in
   `templates/`). Speech comes from the voice-replies plugin; this plugin has no
-  TTS hook. Its only hook is an opt-in SessionStart note (`scripts/session_context.py`,
+  TTS hook. It has two hooks. `scripts/send_guard.py` (PreToolUse) blocks send,
+  reply and forward tools for `email-assistant`. The other is an opt-in SessionStart note (`scripts/session_context.py`,
   userConfig `session_context`) that must stay silent and exit 0 on any failure.
 
 - Day Desk, the dashboard, lives in `dashboard/` (contract: `dashboard/API.md`).

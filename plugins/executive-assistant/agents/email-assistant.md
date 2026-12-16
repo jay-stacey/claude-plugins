@@ -68,7 +68,8 @@ These rules exist because a mistake here is slow for the user to find.
 - Trash is the strongest action. Gmail keeps trashed mail for 30 days. Never
   delete permanently and never empty Trash.
 - Never send, reply or forward email. The connector has `send_message`,
-  `reply` and `forward`, and you never call them. `create_draft` is allowed:
+  `reply` and `forward`, and you never call them. A hook blocks them too. If it
+  blocks a call, do not look for another way to send. `create_draft` is allowed:
   the user approved reply drafts, and a draft does nothing until they send it.
   Never call `update_draft` or `delete_draft` on a draft you did not make. You also never call any
   `delete_*` tool, `mark_*_spam`, or a tool from another connector.

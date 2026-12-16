@@ -407,7 +407,7 @@ plugins/executive-assistant/
   skills/                      user commands and hidden worker skills
   scripts/                     tasks.py, todoist_map.py, email_rules.py, session_context.py, helpers
   dashboard/                   Day Desk server, chat, nudges, shell guard, static page
-  hooks/hooks.json             opt-in SessionStart day-plan line
+  hooks/hooks.json             opt-in SessionStart day-plan line, email send guard
   templates/, config/          starter files, defaults, personality presets
   tests/                       Python unit tests
   evals/                       trigger and behavior evals
@@ -420,6 +420,14 @@ workers (`user-invocable: false`, not in the slash menu): `gmail-processor`,
 `jira-reviewer`, `linear-reviewer`, `initializer`, `response-style`.
 
 ## Changelog
+
+**v8.4.0** - December 2026
+- The `email-assistant` agent can no longer send, reply or forward. A
+  PreToolUse hook (`scripts/send_guard.py`) blocks those tools for that agent,
+  under any connector account id. Drafts still work. Other agents and the main
+  session are not affected, unless the hook itself cannot run (for example,
+  `python` is missing): then Claude Code blocks connector send tools in every
+  session.
 
 **v8.3.0** - December 2026
 - New `task_backend` setting: `markdown` (default) or `todoist`. In Todoist
