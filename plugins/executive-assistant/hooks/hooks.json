@@ -1,5 +1,5 @@
 {
-  "description": "Opt-in day-plan anchor at the start of a new Claude session",
+  "description": "Opt-in day-plan anchor at the start of a new Claude session, and a guard that stops email-assistant from sending mail",
   "hooks": {
     "SessionStart": [
       {
@@ -16,6 +16,20 @@
               "${user_config.session_context}"
             ],
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__.*__(\\w*_)?(send|reply|forward)(_\\w*)?$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/send_guard.py"],
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }
